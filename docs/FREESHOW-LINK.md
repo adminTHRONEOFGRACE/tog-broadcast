@@ -32,7 +32,9 @@ FreeShow (API, port 5506) --> FreeShow link program --> broadcast room --> OBS l
 **Settings → FreeShow link → Make a token.** Copy it. It is shown only once.
 
 ### 4. The link program, on the FreeShow computer
-Download the file for that computer from the repository's **Releases** page:
+Download the file for that computer from the repository's **Releases** page.
+(First time only: on GitHub open **Actions → FreeShow link release → Run workflow**, type `link-v1.0.0`, and run it.
+After about two minutes the files appear under **Releases**.)
 
 | Computer | File |
 |---|---|
