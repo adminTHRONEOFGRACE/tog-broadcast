@@ -107,6 +107,19 @@ describe('room rules for the FreeShow link', () => {
     expect(r.linkLost().ops.length).toBeGreaterThan(0);
     expect(visibleOn(r.doc.state, 'obs').length).toBe(0);
   });
+  test('the FreeShow item cannot be deleted; a room where it was deleted recovers', () => {
+    const r = new RoomCore('t', undefined, () => T);
+    r.fromLink(read);
+    expect(r.handle({ v: 1, t: 'patch', ops: [{ path: ['items', FREESHOW_ITEM], value: null, hlc: '' }] }, 'op').ops.length).toBe(0);
+    // an older room: the item was deleted (deletion mark) before this rule existed
+    const old = new RoomCore('t', undefined, () => T);
+    old.fromLink(read);
+    old.doc.clocks['!items/' + FREESHOW_ITEM] = old.clock.tick();
+    delete old.doc.state.items[FREESHOW_ITEM];
+    const res = old.fromLink(read);
+    expect(res.resnapshot).toBe(true);
+    expect(visibleOn(old.doc.state, 'obs').map((i) => i.id)).toEqual([FREESHOW_ITEM]);
+  });
   test('the same passage read again changes nothing', () => {
     const r = new RoomCore('t', undefined, () => T);
     r.fromLink(read);

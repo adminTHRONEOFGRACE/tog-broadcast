@@ -1,0 +1,310 @@
+# Broadcast OS guide
+
+For every member of the RCCG Throne of Grace Media team. Each part is tagged with who it is for.
+The same guide is in Broadcast OS itself (the Guide button), where you can pick a tag to see just your part.
+
+| Tag | For |
+|---|---|
+| **Everyone** | Every member of the Media team |
+| **Operator** | Whoever runs the graphics during a service |
+| **Worship & Scripture** | Lyrics and Bible verses |
+| **Speaker timer** | Whoever keeps time for the preacher |
+| **FreeShow link** | Scripture from FreeShow, and FreeShow’s NDI picture |
+| **Head of Media** | The head of Media and admins |
+| **Setup (once)** | Setting up OBS, FreeShow and the church computers |
+| **When something goes wrong** | Quick fixes |
+
+## Contents
+
+- [What Broadcast OS is](#what) · Everyone
+- [Signing in, and who can use it](#signin) · Everyone
+- [Finding your way around](#screen) · Everyone
+- [Reading the status lights](#status) · Everyone, Operator
+- [Adding a graphic](#add) · Operator
+- [Showing and hiding](#show) · Operator
+- [The Rundown](#rundown) · Operator
+- [Song lyrics](#lyrics) · Worship & Scripture, Operator
+- [Bible verses](#scripture) · Worship & Scripture, Operator
+- [Clearing screens (and emergencies)](#clear) · Everyone, Operator
+- [The speaker timer](#timer) · Speaker timer, Operator
+- [Scripture from FreeShow](#freeshow) · FreeShow link, Worship & Scripture, Operator
+- [Keyboard shortcuts (laptop)](#keys) · Operator
+- [Sunday checklist](#sunday) · Operator, Everyone
+- [Good practice and safety](#safe) · Everyone
+- [Screen links for OBS, FreeShow and Stage](#links) · Head of Media, Setup (once)
+- [Church details, CCLI and screens](#settings) · Head of Media
+- [Giving someone access](#access) · Head of Media
+- [Setting up OBS](#setup-obs) · Setup (once)
+- [Setting up FreeShow](#setup-freeshow) · Setup (once)
+- [Setting up the FreeShow link](#setup-link) · Setup (once), FreeShow link, Head of Media
+- [When something goes wrong](#trouble) · When something goes wrong, Everyone
+
+<a id="what"></a>
+## What Broadcast OS is
+
+*For: Everyone*
+
+Broadcast OS is where the Media team runs the graphics for our services: song lyrics, Bible verses, names of ministers, announcements, countdowns, the LIVE badge, the speaker timer and more.
+
+The same graphics go to three screens, and you choose which ones for each graphic:
+
+- OBS: the live stream (YouTube, Facebook).
+- FreeShow: the projector in the church.
+- Stage: the screen facing the pulpit (the preacher’s clock, notes).
+You never touch OBS or FreeShow during a service. Everything is done here, from a laptop or a tablet, and every screen updates in under half a second.
+
+<a id="signin"></a>
+## Signing in, and who can use it
+
+*For: Everyone*
+
+Open the Studio on the Workers Portal and tap Broadcast overlays (in the Media apps menu, or the Broadcast tab on the Media team page). Or go straight to broadcast.rccgthroneofgracehessleuk.org/control.
+
+1. Type your email address and press Send me a code.
+2. Copy the code from your email into the page.
+Every active member of the Media department on the Workers Portal can sign in, plus portal admins and Studio administrators. If it says “broadcast graphics are for the Media team”, ask the head of Media to add you to the Media department.
+
+Several people can be signed in at once: their initials show at the top right. Changes from anyone show for everyone straight away.
+
+<a id="screen"></a>
+## Finding your way around
+
+*For: Everyone*
+
+Broadcast OS looks like the inside of a computer:
+
+- The menu bar (top): ON AIR light, connection, number of screens connected, the UK time, who else is signed in, Search, Guide and Settings.
+- Windows: Screens (live previews), Templates, Editor, Rundown, Speaker timer and FreeShow Scripture. Each window has three dots: red closes it, yellow folds it, green makes it fill the screen (press again to go back).
+- The dock (bottom): one button per window. Tap a button to bring its window back or jump to it. CLEAR ALL is the red button at the end.
+- Search (Ctrl K, or ⌘K on a Mac): type anything, such as a template name, an item, “clear”, “timer” or “guide”, and press Enter.
+On a phone or small tablet the windows sit one under another; scroll to move between them.
+
+Calm mode (the sparkle button in the menu bar) turns off the moving background and effects. Use it on an older laptop or tablet. Graphics on the screens are not affected.
+
+<a id="status"></a>
+## Reading the status lights
+
+*For: Everyone · Operator*
+
+| Light | Means |
+|---|---|
+| ON AIR (red) | Something is showing on the OBS stream right now |
+| Online (green) | Connected; your buttons work |
+| Connecting / Offline (amber or red) | Trying to reconnect. Buttons wait until it is back. The screens keep their last picture: they never go blank because of the internet |
+| N screens connected | How many OBS, FreeShow and Stage pages are open. Check it before the service |
+
+Each screen in the Screens window shows its own count. A glowing moving border means that screen has a graphic on it now.
+
+<a id="add"></a>
+## Adding a graphic
+
+*For: Operator*
+
+1. In Templates, find the graphic: scroll the groups, or type its name or number in the search box (for example “pastor”, “lyrics” or “116”).
+2. Tap it. It is added to the Rundown and opens in the Editor.
+3. Fill in the boxes (name, title, verse, and so on).
+4. Press Save changes.
+Nothing goes on air until you press SHOW. You can prepare all of a service’s graphics before it starts.
+
+<a id="show"></a>
+## Showing and hiding
+
+*For: Operator*
+
+- SHOW (green): puts the graphic on the screens that are switched on for it.
+- Hide (red): takes it off.
+- The three switches OBS, FreeShow and Stage choose where it appears. Each graphic has its own switches. Switching one off while it is showing takes it off that screen only.
+Only one graphic of the same kind shows at a time: showing a new name strap takes the old one off by itself. Small badges (LIVE, timers) can stack up to three in a corner.
+
+Update on air as I type: when this box is ticked, changes go on air letter by letter. Leave it off unless you need it; normally you type, then press Save changes.
+
+<a id="rundown"></a>
+## The Rundown
+
+*For: Operator*
+
+The Rundown lists every graphic prepared for the service, in order. A red row is on screen now.
+
+- Tap a row to open it in the Editor.
+- Show / Hide on the row works without opening it.
+- ✕ deletes it from the list (it asks first).
+- On a laptop, keys 1 to 9 pick the first nine rows.
+
+<a id="lyrics"></a>
+## Song lyrics
+
+*For: Worship & Scripture · Operator*
+
+1. Add Worship Lyrics – Lower Third (#1).
+2. Type the song title, and paste the lyrics with one line per line. Blank lines are ignored.
+3. Choose how many lines show at once (1 or 2). Save.
+4. Press SHOW for the first lines, then Next ▶ (or the → key, or Space) for the following lines. ◀ Prev goes back.
+Do not paste lyrics we have no licence for. Add the Copyright Information bar (#108) under songs that need it: it shows the church’s CCLI licence number from Settings.
+
+<a id="scripture"></a>
+## Bible verses
+
+*For: Worship & Scripture · Operator*
+
+- Bible Verse – Lower Third (#16): a short verse along the bottom.
+- Bible Verse – Full Screen (#17): a longer passage filling the screen.
+Type the reference (for example John 3:16), the translation, and paste the text. Long passages are split into pages by themselves: Next ▶ shows the next page.
+
+If the verse is already on FreeShow, you don’t need to type it: see “Scripture from FreeShow”.
+
+<a id="clear"></a>
+## Clearing screens (and emergencies)
+
+*For: Everyone · Operator*
+
+- Clear OBS / Clear FreeShow / Clear Stage (under each preview): take everything off that one screen.
+- CLEAR ALL (red, at the end of the dock): takes everything off every screen at once.
+If anything wrong appears on the stream, press CLEAR ALL first and ask questions afterwards. It is always safe.
+
+<a id="timer"></a>
+## The speaker timer
+
+*For: Speaker timer · Operator*
+
+There is one timer for the preacher; every timer graphic shows it.
+
+1. In Speaker timer, type the minutes allowed and press Set.
+2. Add a timer graphic, for example Preacher Countdown Timer (#218), and press SHOW. Timers show on Stage only, unless you switch OBS or FreeShow on.
+3. Press Start when the preacher starts. Pause, +1 min, −1 min and Reset do what they say.
+Warnings appear by themselves on the Stage screen if their graphics are showing: 5 minutes (#223, amber), 2 minutes (#224), 1 minute (#225, red). After zero, the grace period (#227, 2 minutes by default) counts down, then Overtime (#226) counts up in red.
+
+Silent (no flashing) keeps the colours but stops the flashing, for quiet moments such as an altar call.
+
+Sermon Time Limit Timer (#220) counts to a clock time instead, for example “finish by 12:40”.
+
+<a id="freeshow"></a>
+## Scripture from FreeShow
+
+*For: FreeShow link · Worship & Scripture · Operator*
+
+When FreeShow shows a Bible passage, the FreeShow link copies it into our Scripture lower third on OBS. This needs the FreeShow link program running on the FreeShow computer (see Setup).
+
+- The light at the top of the FreeShow Scripture window must say Link connected · FreeShow reading.
+- Follow FreeShow on: the Scripture shows on the stream by itself whenever FreeShow shows one, and goes off when FreeShow moves on.
+- Follow FreeShow off: the window still updates, and you press Show when you want it.
+- ◀ Prev / Next ▶ page through a long passage. Edit / screens lets you send it to FreeShow or Stage as well.
+FreeShow NDI picture in OBS: Shown / Hidden switches FreeShow’s own picture in OBS on or off, if the church set that up.
+
+It is built to be safe: if FreeShow can’t be read or its answer isn’t understood, nothing goes on air and the window says why.
+
+<a id="keys"></a>
+## Keyboard shortcuts (laptop)
+
+*For: Operator*
+
+| Key | Does |
+|---|---|
+| Space | Show the open graphic; if it is already showing, Next |
+| → / ← | Next / Previous (lyric lines, Bible pages) |
+| Esc | Hide the open graphic (or close Search) |
+| 1 – 9 | Open that row of the Rundown |
+| Ctrl K / ⌘K | Search everything |
+
+Shortcuts don’t act while you are typing in a box.
+
+<a id="sunday"></a>
+## Sunday checklist
+
+*For: Operator · Everyone*
+
+1. 45 minutes before: open Broadcast OS and check it says Online.
+2. Check the screen counts: OBS 1, FreeShow 1, and Stage 1 if it is used. Open OBS and FreeShow if not.
+3. Prepare the Rundown: preacher’s name, sermon title, announcements, lyrics, countdown.
+4. Set the speaker timer to the preacher’s time.
+5. If Scripture comes from FreeShow: check “Link connected · FreeShow reading”.
+6. Show the Service Countdown (#109) and the LIVE badge (#94) when the stream starts.
+7. After the service: CLEAR ALL.
+
+<a id="safe"></a>
+## Good practice and safety
+
+*For: Everyone*
+
+- Never show a street address or postcode. The location on screen is “Hessle, United Kingdom”.
+- Children: no photos, and a child’s name only with the parents’ consent ticked.
+- Check spelling of names before you press SHOW: the stream is recorded.
+- Screen links (Settings) are private. Don’t post them in group chats.
+- Sign out on shared computers (close the browser).
+
+<a id="links"></a>
+## Screen links for OBS, FreeShow and Stage
+
+*For: Head of Media · Setup (once)*
+
+Settings → Screen links has one private link per screen. Paste each one once into OBS or FreeShow; it never needs changing during a service.
+
+A link only shows graphics; it can’t change anything. If one leaks, press New link next to it: the old link stops working straight away, and that screen needs the new one.
+
+<a id="settings"></a>
+## Church details, CCLI and screens
+
+*For: Head of Media*
+
+Settings → Church details: church name, location shown on screen (town and country only), CCLI licence number (shown on the Copyright Information bar), website.
+
+Settings → Screens, for each of OBS, FreeShow and Stage:
+
+- Switched on: turn a screen off completely.
+- Background: See-through (over video or slides), or Solid branded background (if FreeShow can’t show see-through pages).
+- Colours: Throne of Grace, Royal, Pure Light (for daytime projection) or Sober (used for memorials).
+- Safe margin: keeps text away from the edges of projectors.
+- Reduce motion: gentler animations.
+Settings → Activity shows who showed what, and when.
+
+<a id="access"></a>
+## Giving someone access
+
+*For: Head of Media*
+
+Add them to the Media department on the Workers Portal (any level). They can then sign in to Broadcast OS and see it in their Media apps menu. Removing them from Media removes their access.
+
+<a id="setup-obs"></a>
+## Setting up OBS
+
+*For: Setup (once)*
+
+1. In Broadcast OS: Settings → Screen links → Copy next to OBS.
+2. In OBS: Sources → + → Browser. Paste the link. Width 1920, height 1080, FPS 30 (or 60).
+3. Untick “Shutdown source when not visible” and “Refresh browser when scene becomes active”.
+4. Put this source at the top of the list in every scene that needs graphics (use Add Existing in the other scenes).
+
+<a id="setup-freeshow"></a>
+## Setting up FreeShow
+
+*For: Setup (once)*
+
+1. In Broadcast OS: Settings → Screen links → Copy next to FreeShow.
+2. In FreeShow: create an Overlay, add a Website item filling the whole 1920×1080, paste the link, and turn the overlay on for the outputs that need it.
+3. Test: show a slide, then show a name strap with only FreeShow switched on. If the slide is hidden behind a colour, set Settings → Screens → FreeShow → Background → Solid branded background.
+
+<a id="setup-link"></a>
+## Setting up the FreeShow link
+
+*For: Setup (once) · FreeShow link · Head of Media*
+
+1. FreeShow → Settings → Connections → API: on, with a password.
+2. OBS → Tools → WebSocket Server Settings: enabled, with a password (only needed for the NDI switch).
+3. Broadcast OS → Settings → FreeShow link → Make a token. Copy it (it is shown once).
+4. On the FreeShow computer, download the FreeShow link program for that computer from the tog-broadcast Releases page, run it and answer its questions.
+Full details: docs/FREESHOW-LINK.md in the tog-broadcast repository.
+
+<a id="trouble"></a>
+## When something goes wrong
+
+*For: When something goes wrong · Everyone*
+
+| You see | Do this |
+|---|---|
+| Offline – retrying | Check the Wi-Fi. The screens keep their last picture meanwhile |
+| OBS 0 connected | In OBS, right-click the browser source → Refresh. Check its link in Settings → Screen links |
+| A graphic is wrong on air | CLEAR ALL, fix it, then SHOW again |
+| FreeShow link not connected | Start the FreeShow link program on the FreeShow computer |
+| FreeShow answer not understood | Nothing from FreeShow will go on air. Type the verse with #16 instead, and tell the head of Media |
+| “broadcast graphics are for the Media team” | Ask the head of Media to add you to the Media department |
+| Everything is slow on an old laptop | Switch on Calm mode in the menu bar |
+

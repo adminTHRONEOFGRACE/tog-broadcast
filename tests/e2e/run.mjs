@@ -36,7 +36,7 @@ const stage = await out('stage');
 await obs.waitForTimeout(800);
 
 // Wipe leftovers from earlier runs.
-await control.click('button.clearall');
+await control.click('button.dk.danger');
 for (;;) {
   const del = control.locator('.items button[aria-label^="Delete"]');
   if (!(await del.count())) break;
@@ -71,7 +71,7 @@ await control.fill('#f-name', 'Sample Pastor Name');
 await control.click('button:has-text("Save changes")');
 await control.waitForTimeout(300);
 const t0 = Date.now();
-await control.click('main button.btn.show');
+await control.click('.editor button.btn.show');
 await obs.waitForSelector('.lt .name:has-text("Sample Pastor Name")', { timeout: 3000 });
 const ms = Date.now() - t0;
 ok(ms < 500, `Show reached OBS in ${ms} ms (target under 500 ms)`);
@@ -83,10 +83,10 @@ await obs.screenshot({ path: `${SHOTS}/obs-pastor.png`, omitBackground: true });
 ok((await alphaAt(obs, [[960, 200], [1800, 80], [40, 40]])).every((a) => a === 0), 'Areas around the name strap stay transparent');
 
 // 3. Switch FreeShow off for this item only: FreeShow loses it, OBS keeps it.
-await control.click('main .chips button:has-text("FreeShow")');
+await control.click('.editor .chips button:has-text("FreeShow")');
 await fs.waitForSelector('.lt', { state: 'detached', timeout: 2000 });
 ok((await obs.locator('.lt .name').count()) === 1, 'Turning FreeShow off removes it from FreeShow only; OBS keeps it');
-await control.click('main .chips button:has-text("FreeShow")');
+await control.click('.editor .chips button:has-text("FreeShow")');
 await fs.waitForSelector('.lt .name', { timeout: 2000 });
 ok(true, 'Turning FreeShow back on shows it again');
 
@@ -109,7 +109,7 @@ ok(bad.status() === 403, 'A wrong display key is refused (403)');
 await control.fill('.search', 'Sermon Title');
 await control.click('button.tpl:has-text("Sermon Title")');
 await control.fill('#f-title', 'Grace that reigns');
-await control.click('main button.btn.show');
+await control.click('.editor button.btn.show');
 await obs.waitForSelector('.tl h2:has-text("Grace that reigns")');
 await obs.waitForSelector('.lt', { state: 'detached', timeout: 2000 });
 ok(true, 'A new lower third replaces the previous one');
@@ -117,7 +117,7 @@ ok(true, 'A new lower third replaces the previous one');
 // 6. Speaker timer on Stage, warnings and colours.
 await control.fill('.search', '218');
 await control.click('button.tpl:has-text("Preacher Countdown")');
-await control.click('main button.btn.show');
+await control.click('.editor button.btn.show');
 await control.fill('.timer input[type=number] >> nth=0', '6');
 await control.click('.timer button:text-is("Set")');
 await control.click('.timer button:has-text("Start")');

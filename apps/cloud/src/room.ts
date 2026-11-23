@@ -149,7 +149,8 @@ export class OverlayRoom extends DurableObject {
   private async commit(res: Result) {
     if (!res.ops.length) return;
     await this.ctx.storage.put('doc', this.core!.doc);
-    this.broadcast({ v: 1, t: 'patch', ops: res.ops, now: Date.now() });
+    if (res.resnapshot) this.broadcast({ v: 1, t: 'snapshot', state: this.core!.doc.state, clocks: this.core!.doc.clocks, now: Date.now() });
+    else this.broadcast({ v: 1, t: 'patch', ops: res.ops, now: Date.now() });
     if (res.log) {
       this.log.push(res.log);
       if (this.log.length > 500) this.log = this.log.slice(-300);

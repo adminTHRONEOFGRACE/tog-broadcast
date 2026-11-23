@@ -8,12 +8,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed+
 const set = (scenario) => fetch('http://127.0.0.1:5599/set', { method: 'POST', body: JSON.stringify({ scenario }) });
 const obsCalls = async () => (await fetch('http://127.0.0.1:5599/obs')).json();
 
+await set('song'); // start from a song, so the first passage is a change
+await new Promise((r) => setTimeout(r, 1500));
 const b = await chromium.launch();
 const K = (await (await fetch(B + '/api/admin/links')).json()).links;
 const c = await b.newPage({ viewport: { width: 1600, height: 1000 } });
 await c.goto(B + '/control');
 await c.waitForSelector('.conn.online');
-await c.click('button.clearall');
+await c.click('button.dk.danger');
 await c.waitForSelector('.fsstat:has-text("Link connected")', { timeout: 8000 });
 ok(true, 'Control page shows the FreeShow link as connected');
 const obs = await b.newPage({ viewport: { width: 1920, height: 1080 } });

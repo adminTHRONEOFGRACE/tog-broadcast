@@ -108,10 +108,17 @@ export default {
         }
         return json({ error: 'Not found' }, 404);
       }
+      if (p === '/control/guide.pdf') {
+        const r = await env.ASSETS.fetch(new Request(new URL('/guide.pdf', req.url), { method: 'GET' }));
+        return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="Broadcast-OS-guide.pdf"', 'Cache-Control': 'private, max-age=300', ...SECURITY } });
+      }
       return page(env, req, 'control.html', CSP_CONTROL);
     }
 
     if (p === '/') return Response.redirect(url.origin + '/control', 302);
+
+    // The guide PDF is for signed-in Media team members only (served above at /control/guide.pdf).
+    if (p === '/guide.pdf') return new Response('Not found', { status: 404, headers: SECURITY });
 
     // ---- built files (scripts, styles, fonts, logo)
     const r = await env.ASSETS.fetch(req);

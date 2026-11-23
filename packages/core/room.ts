@@ -13,6 +13,8 @@ export interface Result {
   ops: Op[];
   log?: LogEntry;
   error?: string;
+  /** the change can't be sent as a patch (a removed item was brought back): send everyone a fresh snapshot */
+  resnapshot?: boolean;
 }
 
 export class RoomCore {
@@ -44,7 +46,14 @@ export class RoomCore {
     const now = this.now();
     const applied: Op[] = [];
     const run = (ops: Op[]) => applied.push(...applyOps(this.doc, ops));
+    let resnapshot = false;
     if (!isItem(this.doc.state.items[FREESHOW_ITEM])) {
+      // Rooms from before it could not be deleted: lift the deletion mark so the link works again.
+      const mark = '!items/' + FREESHOW_ITEM;
+      if (this.doc.clocks[mark]) {
+        delete this.doc.clocks[mark];
+        resnapshot = true;
+      }
       run([{ path: ['items', FREESHOW_ITEM], value: makeItem('scripture.freeshow', FREESHOW_ITEM, 'FreeShow link', -1), hlc: tick() }]);
     }
     const it = this.doc.state.items[FREESHOW_ITEM];
@@ -64,7 +73,7 @@ export class RoomCore {
       run(hideOps(this.doc.state, FREESHOW_ITEM, tick));
       what = 'FreeShow link hid the Scripture (FreeShow moved on)';
     }
-    return { ops: applied, log: what ? { at: now, who: 'FreeShow link', what } : undefined };
+    return { ops: applied, log: what ? { at: now, who: 'FreeShow link', what } : undefined, resnapshot };
   }
 
   /** The link program went quiet: in Follow mode take the FreeShow lower third off, so nothing stale stays on air. */

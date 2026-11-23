@@ -9,6 +9,8 @@ import { isItem, makeItem, type Doc } from '../core/state';
 import { CATEGORIES, TEMPLATE_LIST, TEMPLATES, type Field } from '../core/templates';
 import { fmt, timerView } from '../core/timer';
 import { OUTPUT_LABEL, OUTPUTS, type Item, type OutputId } from '../core/types';
+import { visibleOn } from '../core/state';
+import { Boot, Dock, Guide, Icon, Palette, palBuffer, prefersCalm, useLocal, Wallpaper, Win, type Cmd, type DockItem, type WinId, type WinState } from './os';
 
 type Links = Record<OutputId, string>;
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 12);
@@ -59,8 +61,7 @@ function TimerPanel({ doc, sync, now }: { doc: Doc; sync: Sync; now: number }) {
   const shown = tv.phase === 'over' ? fmt(-tv.remainingMs, true) : fmt(Math.max(0, tv.remainingMs));
   const send = (action: 'start' | 'pause' | 'reset' | 'add' | 'set', value = 0) => sync.send({ t: 'timer', action, value });
   return (
-    <section class="timer" aria-label="Speaker timer">
-      <h2>Speaker timer</h2>
+    <section class="widget timer" aria-label="Speaker timer">
       <div class={'big ph-' + tv.phase} aria-live="off">{shown}</div>
       <div class="row">
         {t.running ? <button class="btn" onClick={() => send('pause')}>Pause</button> : <button class="btn show" onClick={() => send('start')}>Start</button>}
@@ -97,8 +98,7 @@ function FreeShowPanel({ doc, sync, st, select }: { doc: Doc; sync: Sync; st: Li
   const up = !!st?.connected;
   const d = (isItem(it) ? it.data : {}) as Record<string, unknown>;
   return (
-    <section class="timer" aria-label="FreeShow link">
-      <h2>FreeShow Scripture</h2>
+    <section class="widget fs" aria-label="FreeShow link">
       <p class="fsstat" role="status">
         <span class={'dot ' + (up ? 'ok' : 'bad')} />Link {up ? 'connected' : 'not connected'}
         {up && st && <> · FreeShow {FS_TEXT[st.freeshow] || st.freeshow} · OBS {OBS_TEXT[st.obs] || st.obs}</>}
@@ -222,6 +222,42 @@ function Settings({ doc, sync, links, setLinks, log, close }: { doc: Doc; sync: 
   );
 }
 
+
+const WIN_DEFAULT: WinState = { closed: [], folded: [], max: null };
+const WINS: { id: WinId; title: string; icon: string }[] = [
+  { id: 'screens', title: 'Screens', icon: 'screens' },
+  { id: 'templates', title: 'Templates', icon: 'templates' },
+  { id: 'editor', title: 'Editor', icon: 'editor' },
+  { id: 'rundown', title: 'Rundown', icon: 'rundown' },
+  { id: 'freeshow', title: 'FreeShow Scripture', icon: 'bible' },
+  { id: 'timer', title: 'Speaker timer', icon: 'timer' },
+];
+const ukTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/** A live preview that leans towards the pointer (3D), with a moving border while that screen has a graphic on it. */
+function Monitor({ o, doc, links, count, live, calm, clear }: { o: OutputId; doc: Doc; links: Links | null; count: number; live: boolean; calm: boolean; clear: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const tilt = (e: PointerEvent) => {
+    if (calm || e.pointerType !== 'mouse' || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    ref.current.style.setProperty('--rx', ((0.5 - (e.clientY - r.top) / r.height) * 8).toFixed(2) + 'deg');
+    ref.current.style.setProperty('--ry', (((e.clientX - r.left) / r.width - 0.5) * 10).toFixed(2) + 'deg');
+  };
+  const reset = () => { ref.current?.style.setProperty('--rx', '0deg'); ref.current?.style.setProperty('--ry', '0deg'); };
+  const on = doc.state.outputs[o].enabled;
+  return (
+    <div class={'mon' + (on ? '' : ' off') + (live ? ' live' : '')}>
+      <div class="mon-3d" ref={ref} onPointerMove={tilt} onPointerLeave={reset}>
+        <div class="beam" aria-hidden="true" />
+        <div class="frame">{links && <iframe src={`/o/${o}?k=${links[o]}`} title={OUTPUT_LABEL[o] + ' preview'} loading="lazy" tabIndex={-1} />}</div>
+        {live && <span class="livetag">ON AIR</span>}
+      </div>
+      <div class="bar"><b>{OUTPUT_LABEL[o]}</b><small><i class={'dot ' + (count ? 'ok' : 'bad')} />{count ? `${count} connected` : 'not connected'}{on ? '' : ' · switched off'}</small>
+        <button class="btn sm hide" onClick={clear}>Clear {OUTPUT_LABEL[o]}</button></div>
+    </div>
+  );
+}
+
 function App() {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [status, setStatus] = useState<Status>('connecting');
@@ -236,7 +272,11 @@ function App() {
   const [find, setFind] = useState('');
   const [toast, setToast] = useState('');
   const [now, setNow] = useState(Date.now());
+  const [wins, setWins] = useLocal<WinState>('tog-bos-wins', WIN_DEFAULT);
+  const [calm, setCalm] = useLocal<boolean>('tog-bos-calm', prefersCalm());
+  const [pal, setPal] = useState(false);
   const dlg = useRef<HTMLDialogElement>(null);
+  const gdlg = useRef<HTMLDialogElement>(null);
   const [sync] = useState(
     () => new Sync({
       role: 'control', onChange: (d) => setDoc({ ...d }), onStatus: setStatus, onPresence: setPresence,
@@ -251,6 +291,7 @@ function App() {
     return () => clearInterval(id);
   }, []);
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(''), 3500); return () => clearTimeout(t); } }, [toast]);
+  useEffect(() => { document.documentElement.classList.toggle('calm', calm); }, [calm]);
 
   const items = useMemo(() => (doc ? Object.values(doc.state.items).filter(isItem).sort((a, b) => a.order - b.order) : []), [doc]);
   const it = sel && doc && isItem(doc.state.items[sel]) ? doc.state.items[sel] : undefined;
@@ -263,7 +304,7 @@ function App() {
     const id = newId();
     const order = items.length ? items[items.length - 1].order + 1 : 1;
     const item = makeItem(key, id, me, order);
-    if (sync.send({ t: 'patch', ops: [{ path: ['items', id], value: item, hlc: '' }] })) setSel(id);
+    if (sync.send({ t: 'patch', ops: [{ path: ['items', id], value: item, hlc: '' }] })) { setSel(id); openWin('editor', false); }
     else setToast('Not connected. Wait for “Online” and try again.');
   };
   const saveData = (d = draft) => it && d && sync.send({ t: 'patch', ops: [{ path: ['items', it.id, 'data'], value: d, hlc: '' }] });
@@ -284,12 +325,29 @@ function App() {
     sync.send({ t: 'patch', ops: [{ path: ['items', id], value: null, hlc: '' }] });
     if (sel === id) setSel(null);
   };
+  const clear = (o: OutputId | 'all') => sync.send({ t: 'clear', output: o });
+  const timer = (action: 'start' | 'pause' | 'reset' | 'add', value = 0) => sync.send({ t: 'timer', action, value });
 
-  // Hotkeys (laptop): Space = Show / Next, Esc = Hide, ←/→ = Prev/Next, 1–9 = pick an item.
+  /** Bring a window back (from the dock or Search) and jump to it. */
+  const openWin = (id: WinId, jump = true) => {
+    setWins({ closed: wins.closed.filter((x) => x !== id), folded: wins.folded.filter((x) => x !== id), max: wins.max && wins.max !== id ? id : wins.max });
+    if (jump) setTimeout(() => {
+      const el = document.getElementById('win-' + id);
+      if (!el) return;
+      el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' });
+      el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    }, 30);
+  };
+  const openSettings = () => dlg.current?.showModal();
+  const openGuide = () => gdlg.current?.showModal();
+
+  // Keys (laptop): Ctrl/⌘K = Search, Space = Show / Next, Esc = Hide, ←/→ = Prev/Next, 1–9 = pick an item.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palBuffer.opening = true; palBuffer.text = ''; setPal(true); return; }
+      if (palBuffer.opening && e.key.length === 1 && !e.ctrlKey && !e.metaKey) { e.preventDefault(); palBuffer.text += e.key; return; }
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || dlg.current?.open) return;
+      if (pal || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || dlg.current?.open || gdlg.current?.open) return;
       if (e.key === ' ' && it) { e.preventDefault(); it.state === 'on' && tpl?.step ? step(1) : take(it.id); }
       else if (e.key === 'Escape' && it) hide(it.id);
       else if (e.key === 'ArrowRight') step(1);
@@ -300,104 +358,166 @@ function App() {
     return () => removeEventListener('keydown', onKey);
   });
 
+  if (!doc) return <><Wallpaper calm={calm} /><Boot /></>;
+
   const screens = Object.values(presence.displays).reduce((a, b) => a + (b ?? 0), 0);
+  const liveOn = Object.fromEntries(OUTPUTS.map((o) => [o, visibleOn(doc.state, o).length > 0])) as Record<OutputId, boolean>;
   const q = find.trim().toLowerCase();
   // #228 is filled by the FreeShow link and run from its own panel, so it isn't offered here.
-  const gallery = TEMPLATE_LIST.filter((t) => t.key !== 'scripture.freeshow').filter((t) => !q || t.name.toLowerCase().includes(q) || t.nums.some((n) => String(n) === q));
+  const all = TEMPLATE_LIST.filter((t) => t.key !== 'scripture.freeshow');
+  const gallery = all.filter((t) => !q || t.name.toLowerCase().includes(q) || t.nums.some((n) => String(n) === q));
   const cats = [...new Set(gallery.map((t) => t.category))].sort((a, b) => a - b);
+  const tv = timerView(doc.state.timer, now);
 
-  if (!doc) return null;
+  const cmds: Cmd[] = [
+    ...(it ? [
+      { id: 'show', label: `Show “${label(it)}”`, hint: 'Space', icon: 'play', run: () => take(it.id) },
+      { id: 'hide', label: `Hide “${label(it)}”`, hint: 'Esc', icon: 'clear', run: () => hide(it.id) },
+      ...(tpl?.step ? [{ id: 'next', label: 'Next line / page', hint: '→', icon: 'play', run: () => step(1) }, { id: 'prev', label: 'Previous line / page', hint: '←', icon: 'play', run: () => step(-1) }] : []),
+    ] : []),
+    { id: 'clearall', label: 'CLEAR ALL screens', hint: 'Emergency', icon: 'clear', keywords: 'clear all off', run: () => clear('all') },
+    ...OUTPUTS.map((o) => ({ id: 'clear-' + o, label: `Clear ${OUTPUT_LABEL[o]}`, hint: 'Screen', icon: 'clear', run: () => clear(o) })),
+    { id: 't-start', label: doc.state.timer.running ? 'Pause the speaker timer' : 'Start the speaker timer', hint: 'Timer', icon: 'timer', run: () => timer(doc.state.timer.running ? 'pause' : 'start') },
+    { id: 't-plus', label: 'Timer +1 minute', hint: 'Timer', icon: 'timer', run: () => timer('add', 60_000) },
+    { id: 't-minus', label: 'Timer −1 minute', hint: 'Timer', icon: 'timer', run: () => timer('add', -60_000) },
+    { id: 't-reset', label: 'Reset the speaker timer', hint: 'Timer', icon: 'timer', run: () => timer('reset') },
+    { id: 'guide', label: 'Open the guide', hint: 'Help', icon: 'guide', keywords: 'help how', run: openGuide },
+    { id: 'settings', label: 'Settings', hint: 'Links, church details, screens', icon: 'settings', run: openSettings },
+    { id: 'calm', label: calm ? 'Turn effects back on' : 'Calm mode (no moving background)', hint: 'Display', icon: 'sparkle', run: () => setCalm(!calm) },
+    ...WINS.map((w) => ({ id: 'win-' + w.id, label: `Go to ${w.title}`, hint: 'Window', icon: w.icon, run: () => openWin(w.id) })),
+    ...items.map((x, n) => ({ id: 'item-' + x.id, label: label(x), hint: (x.state === 'on' ? 'On screen · ' : '') + (n < 9 ? `Rundown ${n + 1}` : 'Rundown'), icon: 'rundown', run: () => { setSel(x.id); openWin('editor'); } })),
+    ...all.map((t) => ({ id: 'tpl-' + t.key, label: `Add ${t.name}`, hint: '#' + t.nums.join('/'), icon: 'plus', keywords: CATEGORIES[t.category], run: () => add(t.key) })),
+  ];
+
+  const dock: DockItem[] = [
+    ...WINS.map((w) => ({
+      id: w.id, label: w.title, icon: w.icon, active: !wins.closed.includes(w.id), onClick: () => openWin(w.id),
+      dot: (w.id === 'screens' && liveOn.obs) || (w.id === 'timer' && doc.state.timer.running) || (w.id === 'freeshow' && !!linkSt?.connected),
+    })),
+    { id: 'guide', label: 'Guide', icon: 'guide', onClick: openGuide, sep: true },
+    { id: 'settings', label: 'Settings', icon: 'settings', onClick: openSettings },
+    { id: 'clearall', label: 'CLEAR ALL: take everything off every screen', icon: 'clear', danger: true, sep: true, onClick: () => clear('all') },
+  ];
+  const winProps = (id: WinId) => ({ id, title: WINS.find((w) => w.id === id)!.title, icon: WINS.find((w) => w.id === id)!.icon, state: wins, setState: setWins });
+
   return (
     <>
-      <header class="top">
-        <img src="/brand/logo.webp" alt="" width="80" height="40" />
-        <h1>Broadcast control</h1>
-        <span class={'conn ' + status} role="status"><i />{status === 'online' ? 'Online' : status === 'connecting' ? 'Connecting…' : 'Offline – retrying'} · {screens} screen{screens === 1 ? '' : 's'} connected</span>
-        <div class="who" aria-label="Who is controlling">{presence.controls.map((c) => <span class="av" title={c}>{initials(c)}</span>)}</div>
-        <button class="btn" onClick={() => dlg.current?.showModal()}>Settings</button>
+      <Wallpaper calm={calm} />
+      <Boot />
+      <header class="menubar">
+        <span class="brand"><img src="/brand/logo.webp" alt="" width="64" height="32" /><b class="grad">Broadcast OS</b></span>
+        <span class={'pill onair' + (liveOn.obs ? ' on' : '')} role="status" aria-label={liveOn.obs ? 'On air: something is showing on the stream' : 'Off air: nothing on the stream'}><i />{liveOn.obs ? 'ON AIR' : 'OFF AIR'}</span>
+        <span class={'pill conn ' + status} role="status"><i />{status === 'online' ? 'Online' : status === 'connecting' ? 'Connecting…' : 'Offline – retrying'}<span class="hide-s"> · {screens} screen{screens === 1 ? '' : 's'} connected</span></span>
+        <span class="pill clock hide-s" aria-label="UK time">{ukTime(now)} UK</span>
+        <span class="mright">
+          <span class="who" aria-label="Who is signed in">{presence.controls.map((c) => <span class="av" title={c}>{initials(c)}</span>)}</span>
+          <button class="mbtn" onClick={() => setPal(true)} aria-label="Search (Ctrl K)"><Icon n="search" size={18} /><span class="hide-s">Search</span><kbd class="hide-s">⌘K</kbd></button>
+          <button class="mbtn" aria-pressed={calm} onClick={() => setCalm(!calm)} aria-label={calm ? 'Calm mode is on: turn effects back on' : 'Calm mode: turn off the moving background'} title="Calm mode"><Icon n="sparkle" size={18} /></button>
+          <button class="mbtn" onClick={openGuide} aria-label="Guide"><Icon n="guide" size={18} /><span class="hide-s">Guide</span></button>
+          <button class="mbtn" onClick={openSettings} aria-label="Settings"><Icon n="settings" size={18} /><span class="hide-s">Settings</span></button>
+        </span>
       </header>
 
-      <section class="previews" aria-label="What each screen is showing">
-        {OUTPUTS.map((o) => (
-          <div class={'pv' + (doc.state.outputs[o].enabled ? '' : ' off')}>
-            <div class="frame">{links && <iframe src={`/o/${o}?k=${links[o]}`} title={OUTPUT_LABEL[o] + ' preview'} loading="lazy" tabIndex={-1} />}</div>
-            <div class="bar"><b>{OUTPUT_LABEL[o]}</b><small>{presence.displays[o] ? `${presence.displays[o]} connected` : 'not connected'}</small>
-              <button class="btn sm hide" onClick={() => sync.send({ t: 'clear', output: o })}>Clear {OUTPUT_LABEL[o]}</button></div>
+      <main class={'desk' + (wins.max ? ' has-max' : '')} aria-label="Broadcast OS desktop">
+        <Win {...winProps('screens')} live={liveOn.obs || liveOn.freeshow || liveOn.stage} badge={liveOn.obs ? 'ON AIR' : undefined}>
+          <div class="mons">
+            {OUTPUTS.map((o) => <Monitor o={o} doc={doc} links={links} count={presence.displays[o] ?? 0} live={liveOn[o]} calm={calm} clear={() => clear(o)} />)}
           </div>
-        ))}
-      </section>
+        </Win>
 
-      <div class="main">
-        <nav class="col" aria-label="Templates">
-          <h2>Templates</h2>
-          <input class="search" type="search" placeholder="Find a template or number" value={find} onInput={(e) => setFind(e.currentTarget.value)} aria-label="Find a template" />
-          {cats.map((c) => (
-            <div class="cat">
-              <h3>{c}. {CATEGORIES[c]}</h3>
-              {gallery.filter((t) => t.category === c).map((t) => (
-                <button class="tpl" onClick={() => add(t.key)} title={'Add “' + t.name + '” to the list'}>
-                  <span class="n">#{t.nums.join('/')}</span>{t.name}
-                </button>
-              ))}
-            </div>
-          ))}
-        </nav>
-
-        <main class="col" aria-label="Edit">
-          {it && tpl && draft ? (
-            <>
-              <div class="editorhead">
-                <h3>{tpl.name}</h3>
-                <span class={'state ' + it.state}>{it.state === 'on' ? 'On screen' : 'Not showing'}</span>
+        <Win {...winProps('templates')} badge={String(all.length)}>
+          <nav aria-label="Templates">
+            <input class="search" type="search" placeholder="Find a template or number" value={find} onInput={(e) => setFind(e.currentTarget.value)} aria-label="Find a template" />
+            {cats.map((c) => (
+              <div class="cat">
+                <h3>{c}. {CATEGORIES[c]}</h3>
+                {gallery.filter((t) => t.category === c).map((t) => (
+                  <button class="tpl spot" onClick={() => add(t.key)} title={'Add “' + t.name + '” to the Rundown'}>
+                    <span class="n">#{t.nums.join('/')}</span>{t.name}<Icon n="plus" size={16} />
+                  </button>
+                ))}
               </div>
-              <Targets it={it} sync={sync} />
-              <div class="actions">
-                <button class="btn show" onClick={() => take(it.id)} title="Show on the switched-on screens (Space)">SHOW</button>
-                <button class="btn hide" onClick={() => hide(it.id)} title="Hide (Esc)">Hide</button>
-                {tpl.step && <><button class="btn" onClick={() => step(-1)} title="Previous (←)">◀ Prev</button><button class="btn" onClick={() => step(1)} title="Next (→)">Next ▶</button></>}
-                <button class="btn" disabled={!dirty} onClick={() => saveData()}>{dirty ? 'Save changes' : 'Saved'}</button>
-              </div>
-              <label class="row" style="margin-bottom:14px;gap:8px"><input type="checkbox" checked={liveTyping} onChange={(e) => setLiveTyping(e.currentTarget.checked)} style="width:22px;height:22px" />Update on air as I type</label>
-              {tpl.fields.map((f) => <FieldInput f={f} value={draft[f.key]} onInput={(v) => edit(f.key, v)} />)}
-              {it.template === 'bar.copyright' && !doc.state.settings.ccliLicence && <p class="note">Add the church's CCLI licence number in Settings so it shows on this bar.</p>}
-              {it.template.startsWith('timer.') && <p class="note">All speaker timers share the one timer on the right. Start, pause and add time there.</p>}
-            </>
-          ) : (
-            <p class="empty">Pick a template on the left to add it, or choose an item from the list.</p>
-          )}
-        </main>
+            ))}
+            {!cats.length && <p class="empty">No template matches “{find}”.</p>}
+          </nav>
+        </Win>
 
-        <aside class="col" aria-label="Running list">
-          <FreeShowPanel doc={doc} sync={sync} st={linkSt} select={() => setSel(FREESHOW_ITEM)} />
-          <TimerPanel doc={doc} sync={sync} now={now} />
-          <h2>Items</h2>
-          {items.length === 0 && <p class="empty">No items yet.</p>}
+        <Win {...winProps('editor')} live={it?.state === 'on'} badge={it?.state === 'on' ? 'ON SCREEN' : undefined}>
+          <div class="editor" aria-label="Edit">
+            {it && tpl && draft ? (
+              <>
+                <div class="editorhead">
+                  <h3>{tpl.name}</h3>
+                  <span class={'state ' + it.state}>{it.state === 'on' ? 'On screen' : 'Not showing'}</span>
+                </div>
+                <Targets it={it} sync={sync} />
+                <div class="actions">
+                  <button class="btn show" onClick={() => take(it.id)} title="Show on the switched-on screens (Space)">SHOW</button>
+                  <button class="btn hide" onClick={() => hide(it.id)} title="Hide (Esc)">Hide</button>
+                  {tpl.step && <><button class="btn" onClick={() => step(-1)} title="Previous (←)">◀ Prev</button><button class="btn" onClick={() => step(1)} title="Next (→)">Next ▶</button></>}
+                  <button class="btn" disabled={!dirty} onClick={() => saveData()}>{dirty ? 'Save changes' : 'Saved'}</button>
+                </div>
+                <label class="row" style="margin-bottom:14px;gap:8px"><input type="checkbox" checked={liveTyping} onChange={(e) => setLiveTyping(e.currentTarget.checked)} style="width:22px;height:22px" />Update on air as I type</label>
+                {tpl.fields.map((f) => <FieldInput f={f} value={draft[f.key]} onInput={(v) => edit(f.key, v)} />)}
+                {it.template === 'bar.copyright' && !doc.state.settings.ccliLicence && <p class="note">Add the church's CCLI licence number in Settings so it shows on this bar.</p>}
+                {it.template.startsWith('timer.') && <p class="note">All speaker timers share the one Speaker timer window. Start, pause and add time there.</p>}
+              </>
+            ) : (
+              <div class="empty hero">
+                <Icon n="editor" size={40} />
+                <p>Pick a template to add it, or open an item from the Rundown.</p>
+                <button class="btn" onClick={() => setPal(true)}><Icon n="search" size={18} />Search everything (Ctrl K)</button>
+              </div>
+            )}
+          </div>
+        </Win>
+
+        <Win {...winProps('rundown')} badge={items.length ? String(items.length) : undefined}>
+          {items.length === 0 && <p class="empty">No items yet. Add one from Templates.</p>}
           <ol class="items">
             {items.map((x, i) => (
-              <li class={x.state === 'on' ? 'on' : ''} aria-current={x.id === sel}>
-                <button class="t" onClick={() => setSel(x.id)}><span class="k">{i < 9 ? i + 1 : ''}</span><b>{label(x)}</b><span class={'state ' + x.state}>{x.state === 'on' ? 'On' : ''}</span></button>
+              <li class={'spot' + (x.state === 'on' ? ' on' : '')} aria-current={x.id === sel}>
+                <button class="t" onClick={() => { setSel(x.id); openWin('editor', false); }}><span class="k">{i < 9 ? i + 1 : ''}</span><b>{label(x)}</b><span class={'state ' + x.state}>{x.state === 'on' ? 'On' : ''}</span></button>
                 <div class="r">
                   <Targets it={x} sync={sync} small />
                   {x.state === 'on' ? <button class="btn sm hide" onClick={() => hide(x.id)}>Hide</button> : <button class="btn sm show" style="min-width:0;font-size:14px" onClick={() => take(x.id)}>Show</button>}
-                  <button class="btn sm ghost" onClick={() => remove(x.id)} aria-label={'Delete ' + label(x)}>✕</button>
+                  {x.id !== FREESHOW_ITEM && <button class="btn sm ghost" onClick={() => remove(x.id)} aria-label={'Delete ' + label(x)}>✕</button>}
                 </div>
               </li>
             ))}
           </ol>
-        </aside>
-      </div>
+        </Win>
 
-      <footer class="clearbar">
-        {OUTPUTS.map((o) => <button class="btn hide" onClick={() => sync.send({ t: 'clear', output: o })}>Clear {OUTPUT_LABEL[o]}</button>)}
-        <button class="btn clearall" onClick={() => sync.send({ t: 'clear', output: 'all' })}>CLEAR ALL</button>
-      </footer>
+        <Win {...winProps('freeshow')} live={!!linkSt?.connected && doc.state.items[FREESHOW_ITEM]?.state === 'on'} badge={linkSt?.connected ? 'LINKED' : undefined}>
+          <FreeShowPanel doc={doc} sync={sync} st={linkSt} select={() => { setSel(FREESHOW_ITEM); openWin('editor'); }} />
+        </Win>
+
+        <Win {...winProps('timer')} live={doc.state.timer.running} badge={doc.state.timer.running ? fmt(Math.max(0, tv.remainingMs)) : undefined}>
+          <TimerPanel doc={doc} sync={sync} now={now} />
+        </Win>
+      </main>
+
+      <Dock items={dock} calm={calm} />
+      <Palette open={pal} close={() => setPal(false)} cmds={cmds} />
 
       <dialog ref={dlg} aria-label="Settings" onClick={(e) => { if (e.target === dlg.current) dlg.current?.close(); }}>
         <Settings doc={doc} sync={sync} links={links} setLinks={setLinks} log={log} close={() => dlg.current?.close()} />
+      </dialog>
+      <dialog ref={gdlg} class="gdlg" aria-label="Guide" onClick={(e) => { if (e.target === gdlg.current) gdlg.current?.close(); }}>
+        <Guide close={() => gdlg.current?.close()} />
       </dialog>
       {toast && <div class="toast" role="alert">{toast}</div>}
     </>
   );
 }
+
+// Magic UI "spotlight": cards light up where the pointer is (one listener for the whole page).
+addEventListener('pointermove', (e) => {
+  const el = (e.target as HTMLElement)?.closest?.('.spot') as HTMLElement | null;
+  if (!el || document.documentElement.classList.contains('calm')) return;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+  el.style.setProperty('--my', `${e.clientY - r.top}px`);
+}, { passive: true });
 
 mount(<App />, document.getElementById('app')!);

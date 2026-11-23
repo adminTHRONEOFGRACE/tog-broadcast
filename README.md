@@ -16,6 +16,11 @@ speaker timers and more, on OBS, FreeShow and a Stage screen, all run from one c
 | 3. Offline Hub | Not started |
 | 4. Rehearsal and handover | Not started |
 
+Broadcast OS (owner request, 23 Nov 2026): the control page is an OS-style desktop (windows, dock, Search with Ctrl/⌘K,
+Calm mode). The guide for every Media team member is built in (Guide button), in `docs/BROADCAST-GUIDE.md`, and as a PDF at
+`/control/guide.pdf` (signed in). Guide text lives in `packages/control/guide.ts`; after changing it run `npm run guide` and
+re-make the PDF (`public/guide.pdf`, printed from the Guide app).
+
 FreeShow link (owner request, 23 Nov 2026): Scripture from FreeShow into the OBS lower third (#228), with Follow mode,
 Show/Hide, Prev/Next, and a switch for FreeShow's NDI picture in OBS. Guide: `docs/FREESHOW-LINK.md`. Program: `apps/link`.
 

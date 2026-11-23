@@ -63,7 +63,8 @@ export function checkWrite(path: unknown, value: unknown, items: Record<string, 
   const [root, a, b, c] = path as string[];
   if (root === 'items' && a && ID.test(a)) {
     if (path.length === 2) {
-      if (value === null) return { path, value: null };
+      // The FreeShow link's own item is never deleted (the link fills it); hide it instead.
+      if (value === null) return a === 'freeshow-scripture' ? undefined : { path, value: null };
       if (items[a]) return undefined; // an item is created once; then fields change
       const it = cleanItem(value, by);
       return it && it.id === a ? { path, value: it } : undefined;

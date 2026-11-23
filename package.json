@@ -8,6 +8,7 @@
     "dev": "vite build && wrangler dev",
     "test": "bun test tests/unit",
     "test:e2e": "node tests/e2e/run.mjs",
+    "guide": "bun scripts/guide.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.link.json",
     "build:link": "for t in windows-x64 darwin-arm64 darwin-x64 linux-x64; do e=; [ $t = windows-x64 ] && e=.exe; bun build apps/link/link.ts --compile --minify --target=bun-$t --outfile dist-link/tog-link-$t$e; done && bun build apps/link/link.ts --target=node --minify --outfile dist-link/tog-link.mjs",
     "deploy": "vite build && wrangler deploy"
