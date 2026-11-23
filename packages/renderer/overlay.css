@@ -1,0 +1,126 @@
+/* ===== TOG Broadcast overlay: Lite mode =====
+   Animate only transform and opacity. No backdrop-filter, no big blurs, no WebGL.
+   The stage is always 1920×1080 and scaled to the window, so previews and odd sizes look the same. */
+@import '../core/fonts.css';
+
+:root{
+  --deep:#03271C; --green:#087A49; --emerald:#0A9B5B; --gold:#D8A629; --gold2:#F2C94C; --navy:#092B57; --red:#D71920;
+  --ink:#FFFFFF; --ink2:#E8F3EC; --panel:rgba(3,39,28,.92); --panel2:rgba(9,43,87,.94);
+  --head:Montserrat,'Segoe UI',Arial,sans-serif; --body:Inter,'Segoe UI',Arial,sans-serif;
+  --safe:0%;
+}
+[data-theme=royal]{--deep:#061a3a;--green:#0b2f66;--emerald:#1d4fa0;--panel:rgba(6,26,58,.93);--panel2:rgba(3,39,28,.94)}
+[data-theme=light]{--deep:#ffffff;--green:#087A49;--emerald:#0A9B5B;--panel:rgba(255,255,255,.96);--panel2:rgba(232,243,236,.97);--ink:#03271C;--ink2:#17402e}
+[data-theme=sober]{--deep:#1d1f22;--green:#3a3d42;--emerald:#6b7078;--gold:#c9ccd1;--gold2:#e3e5e8;--red:#8a8f96;--panel:rgba(29,31,34,.94);--panel2:rgba(45,48,52,.94)}
+
+html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:100%;height:100%}
+body{font-family:var(--body);color:var(--ink);-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0}
+.stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
+.stage.fullframe{background:radial-gradient(1400px 900px at 80% -10%,rgba(10,155,91,.35),transparent 60%),radial-gradient(1200px 800px at -10% 110%,rgba(9,43,87,.6),transparent 60%),#03271C}
+.stage.opaque{background:#000}
+.safe{position:absolute;inset:var(--safe)}
+.layer{position:absolute;inset:0}
+
+/* enter / exit: 3D tilt in, quick fade out */
+.it{position:absolute;inset:0;pointer-events:none}
+.fx{position:absolute;inset:0;transform-origin:50% 100%;animation:enter .6s cubic-bezier(.2,1.3,.4,1) both}
+.it.out>.fx{animation:leave .35s ease-in both}
+@keyframes enter{from{opacity:0;transform:perspective(1200px) translate3d(0,40px,0) rotateX(18deg)}to{opacity:1;transform:none}}
+@keyframes leave{to{opacity:0;transform:perspective(1200px) translate3d(0,24px,0) rotateX(-8deg)}}
+.reduce .fx,.reduce .it.out>.fx{animation-duration:.01s}
+@media (prefers-reduced-motion:reduce){.fx,.it.out>.fx{animation-duration:.01s}.sweep::after,.livedot,.tick-run{animation:none!important}}
+
+/* light sweep across idle slabs every ~7 s (gradient moved with transform) */
+.sweep{position:relative;overflow:hidden}
+.sweep::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(100deg,transparent,rgba(255,236,170,.22),transparent);transform:translate3d(-120%,0,0);animation:sweep 7s ease-in-out 1.2s infinite;pointer-events:none}
+@keyframes sweep{0%,72%{transform:translate3d(-120%,0,0)}100%{transform:translate3d(360%,0,0)}}
+
+.txt{text-shadow:0 2px 3px rgba(0,0,0,.45)}
+[data-theme=light] .txt{text-shadow:none}
+
+/* ---------- lower third (names) ---------- */
+.lt{position:absolute;bottom:96px;display:flex;flex-direction:column;max-width:1100px}
+.lt.left{left:96px}.lt.centre{left:50%;transform:translateX(-50%);align-items:center;text-align:center}.lt.right{right:96px;align-items:flex-end;text-align:right}
+.lt .slab{background:linear-gradient(180deg,var(--green),var(--deep));padding:18px 40px 16px;border-radius:10px 10px 0 0;border-top:4px solid var(--gold);box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18)}
+.lt .name{font:800 52px/1.08 var(--head);letter-spacing:.01em}
+.lt .role{background:var(--panel2);padding:10px 40px 12px;font:600 30px/1.2 var(--body);color:var(--ink2);border-radius:0 0 10px 10px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.lt .role b{color:var(--gold2);font-weight:600}
+.swoosh{display:block;width:100%;height:22px;margin-top:-2px}
+
+/* ---------- lyrics / scripture lower ---------- */
+.lowerbox{position:absolute;left:50%;bottom:80px;width:1500px;transform:translateX(-50%);text-align:center}
+.lowerbox .card{background:linear-gradient(180deg,var(--panel),rgba(3,39,28,.96));border-radius:14px;padding:26px 48px 28px;border-top:3px solid var(--gold);box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.lowerbox .ly{font:700 50px/1.25 var(--head)}
+.lowerbox .ly div+div{margin-top:4px}
+.lowerbox .tag{display:inline-block;margin-bottom:10px;padding:4px 16px;border-radius:999px;background:var(--gold);color:#1b1404;font:800 20px/1.3 var(--head);letter-spacing:.08em;text-transform:uppercase}
+.lowerbox .vs{font:600 40px/1.35 var(--body);max-height:170px;overflow:hidden}
+
+/* ---------- full screen ---------- */
+.full{position:absolute;inset:120px 160px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
+  background:linear-gradient(160deg,rgba(8,122,73,.96),rgba(3,39,28,.97) 55%,rgba(9,43,87,.97));border-radius:28px;padding:60px 90px;box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.15);border:2px solid rgba(216,166,41,.55)}
+.full .ref{font:800 38px/1.2 var(--head);color:var(--gold2);letter-spacing:.04em;margin-bottom:30px}
+.full .body{font:600 64px/1.32 var(--body);width:100%;max-height:640px;overflow:hidden}
+.full .kick{font:800 26px/1.2 var(--head);letter-spacing:.18em;text-transform:uppercase;color:var(--gold2)}
+.full h1{font:800 92px/1.05 var(--head);margin:18px 0 22px}
+.full p{font:400 40px/1.45 var(--body);margin:0 0 26px;max-width:1300px;color:var(--ink2)}
+.full .meta{display:flex;gap:28px;flex-wrap:wrap;justify-content:center;font:600 34px/1.2 var(--body)}
+.full .meta span{background:rgba(0,0,0,.28);border:1px solid rgba(216,166,41,.5);padding:12px 26px;border-radius:999px}
+.full .pg{position:absolute;bottom:26px;right:40px;font:600 24px var(--body);opacity:.7}
+
+/* ---------- sermon title (lower) ---------- */
+.tl{position:absolute;left:96px;bottom:96px;max-width:1400px}
+.tl .kick{display:inline-block;background:var(--gold);color:#1b1404;font:800 22px/1 var(--head);letter-spacing:.14em;text-transform:uppercase;padding:10px 18px;border-radius:8px 8px 0 0}
+.tl .slab{background:linear-gradient(180deg,var(--green),var(--deep));padding:20px 44px 22px;border-radius:0 12px 12px 12px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.tl h2{margin:0;font:800 64px/1.08 var(--head)}
+.tl .sub{font:600 32px/1.3 var(--body);color:var(--gold2);margin-top:6px}
+
+/* ---------- badges ---------- */
+.badges{position:absolute;top:56px;display:flex;flex-direction:column;gap:14px}
+.badges.tr{right:64px;align-items:flex-end}.badges.tl{left:64px;align-items:flex-start}
+.live{display:inline-flex;align-items:center;gap:12px;background:var(--red);color:#fff;font:800 30px/1 var(--head);letter-spacing:.12em;padding:12px 22px 12px 18px;border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.livedot{width:16px;height:16px;border-radius:50%;background:#fff;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25;transform:scale(.8)}}
+
+/* ---------- watermark ---------- */
+.wm{position:absolute;width:260px;height:auto}
+.wm.tl{top:48px;left:56px}.wm.tr{top:48px;right:56px}.wm.bl{bottom:48px;left:56px}.wm.br{bottom:48px;right:56px}
+
+/* ---------- copyright bar ---------- */
+.cbar{position:absolute;left:0;right:0;bottom:0;background:rgba(3,39,28,.9);border-top:2px solid var(--gold);padding:12px 64px;font:400 22px/1.35 var(--body);color:var(--ink2);display:flex;gap:24px;justify-content:space-between}
+.cbar b{color:#fff;font-weight:600}
+
+/* ---------- countdown (lower) ---------- */
+.cd{position:absolute;right:96px;bottom:96px;display:flex;align-items:stretch;border-radius:14px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.cd .l{background:linear-gradient(180deg,var(--green),var(--deep));padding:20px 30px;font:700 32px/1.2 var(--head);display:flex;align-items:center;max-width:620px}
+.cd .n{background:var(--gold);color:#1b1404;padding:16px 30px;font:800 64px/1 var(--head);font-variant-numeric:tabular-nums;display:flex;align-items:center;min-width:220px;justify-content:center}
+
+/* ---------- ticker ---------- */
+.ticker{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;background:rgba(3,39,28,.95);border-top:3px solid var(--gold);overflow:hidden}
+.ticker .tag{flex:none;z-index:1;background:var(--red);font:800 26px/64px var(--head);letter-spacing:.1em;text-transform:uppercase;padding:0 28px;box-shadow:12px 0 18px rgba(0,0,0,.4)}
+.ticker .track{flex:1;position:relative;overflow:hidden}
+.tick-run{position:absolute;top:0;left:0;white-space:nowrap;font:600 30px/64px var(--body);animation:tick linear infinite;will-change:transform}
+.tick-run span{padding-right:90px}.tick-run span::before{content:"✦";color:var(--gold2);margin-right:28px}
+@keyframes tick{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
+
+/* ---------- timers ---------- */
+.tbadge{display:inline-flex;align-items:baseline;gap:14px;background:var(--panel);border:2px solid var(--emerald);padding:10px 22px;border-radius:12px;font:800 44px/1 var(--head);font-variant-numeric:tabular-nums;box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.tbadge small{font:600 22px/1 var(--body);color:var(--ink2)}
+.tbig{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.tbig .lab{font:700 64px/1.1 var(--head);color:#d7e2dc;margin-bottom:10px}
+.tbig .num{font:800 360px/1 var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.tbig .note{font:700 56px/1.2 var(--head);margin-top:20px}
+.ph-ok .num{color:#3ddc84}.ph-warn5 .num{color:#ffc93c}.ph-warn2 .num{color:#ff9d2e}.ph-warn1 .num{color:#ff5b4a}
+.ph-grace .num{color:#ffc93c}.ph-over .num{color:#ff3b30}
+.tbadge.ph-warn5,.tbadge.ph-grace{border-color:#ffc93c}.tbadge.ph-warn2{border-color:#ff9d2e}.tbadge.ph-warn1,.tbadge.ph-over{border-color:#ff3b30;background:rgba(80,8,8,.92)}
+.flash{animation:flash 1s steps(2,jump-none) 3}
+.over-flash{animation:flash 1s steps(2,jump-none) 2}
+@keyframes flash{50%{opacity:.15}}
+.silent .flash,.silent .over-flash{animation:none}
+.warnbar{position:absolute;left:0;right:0;top:0;padding:26px;text-align:center;font:800 90px/1 var(--head);letter-spacing:.04em}
+.warnbar.w5{background:#ffc93c;color:#2a1d00}.warnbar.w2{background:#ff9d2e;color:#2a1200}.warnbar.w1{background:#ff3b30;color:#fff}
+
+/* debug: safe-area guide and FPS */
+.guide{position:absolute;inset:5%;border:2px dashed rgba(0,255,200,.7);pointer-events:none}
+.fps{position:absolute;right:10px;top:10px;font:600 22px monospace;background:#000c;color:#0f8;padding:4px 10px;border-radius:6px}
+.status{position:absolute;left:10px;bottom:10px;font:600 20px var(--body);background:#000a;color:#fff;padding:4px 12px;border-radius:6px}

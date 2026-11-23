@@ -1,0 +1,26 @@
+{
+  "name": "tog-broadcast",
+  "private": true,
+  "type": "module",
+  "description": "RCCG Throne of Grace broadcast overlays: control page, overlay renderer, Cloudflare Worker + Durable Object, offline Hub (Phase 3)",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build && wrangler dev",
+    "test": "bun test tests/unit",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "typecheck": "tsc --noEmit",
+    "deploy": "vite build && wrangler deploy"
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.2.8",
+    "@fontsource/montserrat": "5.2.8",
+    "preact": "10.29.8"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "4.20251120.0",
+    "@preact/preset-vite": "2.10.2",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "wrangler": "4.50.0"
+  }
+}

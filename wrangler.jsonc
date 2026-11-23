@@ -1,0 +1,31 @@
+// tog-broadcast — RCCG Throne of Grace broadcast overlays (Worker + Durable Object).
+// Deployed by Cloudflare Workers Builds from GitHub main. Keep this file matching the live Worker.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tog-broadcast",
+  "main": "apps/cloud/src/index.ts",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": true,
+  // Control pages must never sit on an unprotected preview address.
+  "preview_urls": false,
+  "keep_vars": true,
+  "routes": [{ "pattern": "broadcast.rccgthroneofgracehessleuk.org", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "OverlayRoom" }]
+  },
+  // SQLite-backed Durable Objects are available on the Workers Free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OverlayRoom"] }],
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "rccgthroneofgrace.cloudflareaccess.com"
+    // ACCESS_AUD: set it in the Cloudflare dashboard (Worker > Settings > Variables) once the Access app exists;
+    // keep_vars keeps it between deploys. Until it is set, /control answers 503 (locked), never open.
+  },
+  "observability": { "enabled": true }
+}

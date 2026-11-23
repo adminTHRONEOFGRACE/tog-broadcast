@@ -1,0 +1,252 @@
+// Template components. Preact escapes all text, so nothing typed on the control page can inject HTML.
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { lines, pages } from '../core/templates';
+import { fmt, timerView } from '../core/timer';
+import { londonTimeToday, londonToEpoch } from '../core/uktime';
+import type { Item, OutputId, State } from '../core/types';
+
+export interface Ctx {
+  state: State;
+  output: OutputId;
+  now: number;
+  /** position among visible badges in the same corner */
+  badgeIndex: number;
+}
+
+type D = Record<string, any>;
+const s = (v: unknown) => (v == null ? '' : String(v));
+
+/** Shrinks text until it fits its box (never overflows); stops at a minimum size. */
+function useFit(deps: unknown[], min = 28) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    let guard = 40;
+    while (guard-- > 0 && size > min && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) {
+      size -= 2;
+      el.style.fontSize = size + 'px';
+    }
+  }, deps);
+  return ref;
+}
+
+const Swoosh = () => (
+  <svg class="swoosh" viewBox="0 0 600 22" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 4 C160 22 380 22 600 2 L600 9 C380 26 160 26 0 12Z" fill="var(--red)" />
+    <path d="M0 0 C170 14 390 14 600 0 L600 4 C390 18 170 18 0 6Z" fill="var(--navy)" />
+  </svg>
+);
+
+function LowerThird({ d }: { d: D }) {
+  const role = [s(d.title), s(d.department)].filter(Boolean);
+  return (
+    <div class={'lt ' + (d.align || 'left')}>
+      <div class="slab sweep"><div class="name txt">{s(d.name) || ' '}</div></div>
+      {role.length > 0 && (
+        <div class="role txt">{role[0]}{role[1] && <> · <b>{role[1]}</b></>}</div>
+      )}
+      <Swoosh />
+    </div>
+  );
+}
+
+function LyricsLower({ d }: { d: D }) {
+  const all = lines(d.text);
+  const per = Number(d.perScreen) || 2;
+  const at = Math.max(0, Number(d.line) || 0) * per;
+  const shown = all.slice(at, at + per);
+  const ref = useFit([shown.join('|')], 30);
+  return (
+    <div class="lowerbox">
+      <div class="card sweep">
+        <div class="ly txt" ref={ref} style="max-height:140px;overflow:hidden">{shown.map((l) => <div>{l}</div>)}</div>
+      </div>
+    </div>
+  );
+}
+
+function ScriptureLower({ d }: { d: D }) {
+  const pg = pages(d.text, 160);
+  const i = Math.min(Number(d.page) || 0, pg.length - 1);
+  const ref = useFit([pg[i]], 28);
+  return (
+    <div class="lowerbox">
+      <div class="card sweep">
+        <span class="tag">{s(d.reference)}{d.translation ? ' · ' + s(d.translation) : ''}</span>
+        <div class="vs txt" ref={ref}>{pg[i]}</div>
+      </div>
+    </div>
+  );
+}
+
+function ScriptureFull({ d }: { d: D }) {
+  const pg = pages(d.text, 320);
+  const i = Math.min(Number(d.page) || 0, pg.length - 1);
+  const ref = useFit([pg[i]], 34);
+  return (
+    <div class="full">
+      <div class="ref">{s(d.reference)}{d.translation ? ' · ' + s(d.translation) : ''}</div>
+      <div class="body txt" ref={ref}>{pg[i]}</div>
+      {pg.length > 1 && <div class="pg">{i + 1} / {pg.length}</div>}
+    </div>
+  );
+}
+
+function SermonTitle({ d }: { d: D }) {
+  return (
+    <div class="tl">
+      {d.kicker && <div class="kick">{s(d.kicker)}</div>}
+      <div class="slab sweep">
+        <h2 class="txt">{s(d.title)}</h2>
+        {d.subtitle && <div class="sub">{s(d.subtitle)}</div>}
+      </div>
+      <Swoosh />
+    </div>
+  );
+}
+
+function Announcement({ d }: { d: D }) {
+  return (
+    <div class="full">
+      {d.kicker && <div class="kick">{s(d.kicker)}</div>}
+      <h1 class="txt">{s(d.heading)}</h1>
+      {d.body && <p>{s(d.body)}</p>}
+      {(d.when || d.where) && (
+        <div class="meta">{d.when && <span>{s(d.when)}</span>}{d.where && <span>{s(d.where)}</span>}</div>
+      )}
+    </div>
+  );
+}
+
+const top = (i: number) => `top:${56 + i * 92}px`;
+
+function Live({ d, c }: { d: D; c: Ctx }) {
+  return (
+    <div class={'badges ' + (d.corner === 'tl' ? 'tl' : 'tr')} style={top(c.badgeIndex)}>
+      <span class="live"><i class="livedot" />{s(d.label) || 'LIVE'}</span>
+    </div>
+  );
+}
+
+function Watermark({ d }: { d: D }) {
+  const corner = ['tl', 'tr', 'bl', 'br'].includes(d.corner) ? d.corner : 'tl';
+  return <img class={'wm ' + corner} src="/brand/logo.webp" alt="" style={`opacity:${Math.min(100, Math.max(20, Number(d.opacity) || 85)) / 100}`} />;
+}
+
+function Copyright({ d, c }: { d: D; c: Ctx }) {
+  const lic = c.state.settings.ccliLicence;
+  return (
+    <div class="cbar">
+      <span><b>{s(d.song)}</b>{d.writers ? ' · ' + s(d.writers) : ''}{d.copyright ? ' · ' + s(d.copyright) : ''}</span>
+      <span>{d.ccliSong ? `CCLI Song # ${s(d.ccliSong)} · ` : ''}{lic ? `CCLI Licence # ${lic}` : ''}</span>
+    </div>
+  );
+}
+
+function Countdown({ d, c }: { d: D; c: Ctx }) {
+  const target = londonToEpoch(s(d.target));
+  const left = Number.isFinite(target) ? target - c.now : NaN;
+  const text = !Number.isFinite(left) ? '--:--' : left <= 0 ? 'Now' : fmt(left);
+  return (
+    <div class="cd">
+      <div class="l txt">{s(d.label)}</div>
+      <div class="n">{text}</div>
+    </div>
+  );
+}
+
+function Ticker({ d }: { d: D }) {
+  const items = lines(d.items);
+  const len = items.join(' ').length + items.length * 10;
+  // Constant reading speed: duration grows with the text length.
+  const pxPerSec = d.speed === 'slow' ? 90 : d.speed === 'fast' ? 200 : 140;
+  const dur = Math.max(10, (len * 17) / pxPerSec);
+  const run = items.map((t) => <span>{t}</span>);
+  return (
+    <div class="ticker">
+      {d.label && <div class="tag">{s(d.label)}</div>}
+      <div class="track"><div class="tick-run" style={`animation-duration:${dur.toFixed(1)}s`}>{run}{run}</div></div>
+    </div>
+  );
+}
+
+/** All speaker timers read the one shared timer; each view decides when it shows. */
+function Timer({ d, c, it }: { d: D; c: Ctx; it: Item }) {
+  const t = c.state.timer;
+  const view: string = d.view || 'countdown';
+  const big = c.output === 'stage';
+  const label = s(d.label) || t.label;
+  let tv = timerView(t, c.now);
+  if (view === 'until') {
+    const end = londonTimeToday(s(d.until), c.now);
+    if (!Number.isFinite(end)) return null;
+    tv = timerView({ ...t, running: true, untilMs: end }, c.now);
+  }
+  const ph = tv.phase;
+  const silent = t.silent ? ' silent' : '';
+  // Warning views appear only in their own phase.
+  if (view === 'warn5' || view === 'warn2' || view === 'warn1') {
+    if (ph !== view) return null;
+    const cls = view === 'warn5' ? 'w5' : view === 'warn2' ? 'w2' : 'w1';
+    const words = view === 'warn5' ? '5 MINUTES' : view === 'warn2' ? '2 MINUTES' : '1 MINUTE';
+    return <div class={'warnbar ' + cls + silent}><span class="flash">{words}</span></div>;
+  }
+  if (view === 'grace' && ph !== 'grace') return null;
+  if (view === 'overtime' && ph !== 'over') return null;
+
+  let num: string;
+  let note = '';
+  if (view === 'grace') {
+    num = fmt(tv.graceLeftMs);
+    note = 'Grace period';
+  } else if (view === 'overtime' || ph === 'over') {
+    num = fmt(tv.overMs + t.graceMs, true);
+    note = 'Over time';
+  } else if (ph === 'grace') {
+    num = fmt(tv.remainingMs);
+    note = 'Grace period';
+  } else {
+    num = fmt(Math.max(0, tv.remainingMs));
+  }
+  if (big) {
+    return (
+      <div class={'tbig ph-' + ph + silent} data-item={it.id}>
+        <div class="lab">{label}</div>
+        <div class={'num' + (ph === 'over' ? ' over-flash' : '')}>{num}</div>
+        {(note || view === 'remaining') && <div class="note">{note || 'remaining'}</div>}
+      </div>
+    );
+  }
+  return (
+    <div class="badges tr" style={top(c.badgeIndex)}>
+      <span class={'tbadge ph-' + ph + silent}>{num}<small>{note || label}</small></span>
+    </div>
+  );
+}
+
+export function render(it: Item, c: Ctx) {
+  const d = it.data as D;
+  switch (it.template) {
+    case 'lyrics.ltWorship': return <LyricsLower d={d} />;
+    case 'scripture.lt': return <ScriptureLower d={d} />;
+    case 'scripture.full': return <ScriptureFull d={d} />;
+    case 'title.sermon': return <SermonTitle d={d} />;
+    case 'lowerThird.preacher':
+    case 'lowerThird.pastor': return <LowerThird d={d} />;
+    case 'card.announcement': return <Announcement d={d} />;
+    case 'badge.live': return <Live d={d} c={c} />;
+    case 'logo.watermark': return <Watermark d={d} />;
+    case 'bar.copyright': return <Copyright d={d} c={c} />;
+    case 'countdown.service': return <Countdown d={d} c={c} />;
+    case 'ticker.news': return <Ticker d={d} />;
+    default:
+      if (it.template.startsWith('timer.')) return <Timer d={d} c={c} it={it} />;
+      return null;
+  }
+}
+
+/** Templates that need a redraw every second while on air. */
+export const TICKING = (tpl: string) => tpl.startsWith('timer.') || tpl.startsWith('countdown.');

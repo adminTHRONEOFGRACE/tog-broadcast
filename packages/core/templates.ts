@@ -1,0 +1,241 @@
+// Template registry. A template = a component + a preset + its fields.
+// Phase 1 holds the 12 core templates, #108 (uses the CCLI licence number) and the speaker timers #218–227.
+// Fields are plain descriptors (not zod): they build the editor on the control page and validate input,
+// and keep the overlay page's JavaScript small.
+import type { OutputId, Slot } from './types';
+
+export type Field =
+  | { key: string; label: string; type: 'text'; max?: number; placeholder?: string; help?: string }
+  | { key: string; label: string; type: 'textarea'; max?: number; rows?: number; placeholder?: string; help?: string }
+  | { key: string; label: string; type: 'number'; min?: number; max?: number; help?: string }
+  | { key: string; label: string; type: 'select'; options: [string, string][]; help?: string }
+  | { key: string; label: string; type: 'toggle'; help?: string }
+  | { key: string; label: string; type: 'datetime'; help?: string };
+
+export type Component = 'lyrics' | 'scripture' | 'title' | 'lowerThird' | 'card' | 'badge' | 'logo' | 'countdown' | 'timer' | 'ticker' | 'bar';
+
+export interface Template {
+  key: string;
+  /** numbers in the owner's list (several numbers can share one preset) */
+  nums: number[];
+  name: string;
+  category: number;
+  component: Component;
+  preset: string;
+  slot: Slot;
+  fields: Field[];
+  defaults: Record<string, unknown>;
+  defaultTargets: Record<OutputId, boolean>;
+  sampleData: Record<string, unknown>;
+  /** what NEXT / PREV move through */
+  step?: (data: Record<string, unknown>) => { field: string; max: number };
+  sources?: ('calendar' | 'live' | 'settings' | 'bible' | 'song' | 'runningOrder')[];
+}
+
+export const CATEGORIES: Record<number, string> = {
+  1: 'Worship and praise', 2: 'Scripture and Bible study', 3: 'Sermon and preaching', 4: 'Speaker and minister names',
+  5: 'Announcements', 6: 'Camera overlays', 7: 'Live broadcast graphics', 8: 'Countdowns and timers', 9: 'Offering and giving',
+  10: 'Welcome and opening', 11: 'Testimony and special ministration', 12: 'Transitions', 13: 'Backgrounds', 14: 'Special broadcast overlays',
+  15: 'Stage display', 16: 'Branding', 17: 'Speaker and preacher timers',
+};
+
+const ALL = { obs: true, freeshow: true, stage: false };
+const STREAM = { obs: true, freeshow: false, stage: false };
+const STAGE = { obs: false, freeshow: false, stage: true };
+
+/** Lines of text, one per line, blanks dropped. */
+export const lines = (v: unknown) => String(v ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+/** Splits text into pages of at most `max` characters, breaking between words. */
+export function pages(text: unknown, max = 300): string[] {
+  const words = String(text ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const out: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    if (cur && (cur + ' ' + w).length > max) {
+      out.push(cur);
+      cur = w;
+    } else cur = cur ? cur + ' ' + w : w;
+  }
+  if (cur) out.push(cur);
+  return out.length ? out : [''];
+}
+
+const nameFields = (titleDefault: string): Field[] => [
+  { key: 'name', label: 'Name', type: 'text', max: 60 },
+  { key: 'title', label: 'Title or role', type: 'text', max: 70, placeholder: titleDefault },
+  { key: 'department', label: 'Department (optional)', type: 'text', max: 50 },
+  { key: 'align', label: 'Position', type: 'select', options: [['left', 'Left'], ['centre', 'Centre'], ['right', 'Right']] },
+];
+
+const timerPreset = (num: number, key: string, name: string, view: string, extra: Partial<Template> = {}): Template => ({
+  key: 'timer.' + key, nums: [num], name, category: 17, component: 'timer', preset: key, slot: 'badge',
+  fields: [{ key: 'label', label: 'Label on screen', type: 'text', max: 40 }],
+  defaults: { label: '', view }, defaultTargets: STAGE, sampleData: { label: 'Sermon', view }, ...extra,
+});
+
+const LIST: Template[] = [
+  {
+    key: 'lyrics.ltWorship', nums: [1], name: 'Worship Lyrics – Lower Third', category: 1, component: 'lyrics', preset: 'ltWorship', slot: 'lower',
+    fields: [
+      { key: 'title', label: 'Song title', type: 'text', max: 80 },
+      { key: 'text', label: 'Lyrics (one line per line; NEXT moves down)', type: 'textarea', rows: 10, max: 6000 },
+      { key: 'line', label: 'Current line', type: 'number', min: 0 },
+      { key: 'perScreen', label: 'Lines on screen', type: 'select', options: [['1', '1'], ['2', '2']] },
+    ],
+    defaults: { title: '', text: '', line: 0, perScreen: '2' },
+    defaultTargets: ALL,
+    sampleData: { title: 'Sample song', text: 'This is a sample first line of a song\nAnd this is the second sample line\nA third line follows here', line: 0, perScreen: '2' },
+    step: (d) => ({ field: 'line', max: Math.max(0, Math.ceil(lines(d.text).length / (Number(d.perScreen) || 2)) - 1) }),
+    sources: ['song'],
+  },
+  {
+    key: 'scripture.lt', nums: [16], name: 'Bible Verse – Lower Third', category: 2, component: 'scripture', preset: 'lt', slot: 'lower',
+    fields: [
+      { key: 'reference', label: 'Reference', type: 'text', max: 60, placeholder: 'John 3:16' },
+      { key: 'translation', label: 'Translation', type: 'text', max: 20 },
+      { key: 'text', label: 'Verse text', type: 'textarea', rows: 5, max: 4000 },
+      { key: 'page', label: 'Page', type: 'number', min: 0 },
+    ],
+    defaults: { reference: '', translation: 'KJV', text: '', page: 0 },
+    defaultTargets: ALL,
+    sampleData: { reference: 'John 3:16', translation: 'KJV', text: 'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.', page: 0 },
+    step: (d) => ({ field: 'page', max: pages(d.text, 160).length - 1 }),
+    sources: ['bible'],
+  },
+  {
+    key: 'scripture.full', nums: [17], name: 'Bible Verse – Full Screen', category: 2, component: 'scripture', preset: 'full', slot: 'fullscreen',
+    fields: [
+      { key: 'reference', label: 'Reference', type: 'text', max: 60, placeholder: 'Psalm 23:1-3' },
+      { key: 'translation', label: 'Translation', type: 'text', max: 20 },
+      { key: 'text', label: 'Verse text (long passages split into pages)', type: 'textarea', rows: 8, max: 12000 },
+      { key: 'page', label: 'Page', type: 'number', min: 0 },
+    ],
+    defaults: { reference: '', translation: 'KJV', text: '', page: 0 },
+    defaultTargets: ALL,
+    sampleData: { reference: 'Psalm 23:1-3', translation: 'KJV', text: 'The LORD is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul: he leadeth me in the paths of righteousness for his name’s sake.', page: 0 },
+    step: (d) => ({ field: 'page', max: pages(d.text, 320).length - 1 }),
+    sources: ['bible'],
+  },
+  {
+    key: 'title.sermon', nums: [31], name: 'Sermon Title', category: 3, component: 'title', preset: 'sermon', slot: 'lower',
+    fields: [
+      { key: 'kicker', label: 'Small heading', type: 'text', max: 40 },
+      { key: 'title', label: 'Sermon title', type: 'text', max: 90 },
+      { key: 'subtitle', label: 'Subtitle (optional)', type: 'text', max: 120 },
+    ],
+    defaults: { kicker: 'Today’s message', title: '', subtitle: '' },
+    defaultTargets: ALL,
+    sampleData: { kicker: 'Today’s message', title: 'Grace that reigns', subtitle: 'Romans 5:17–21' },
+  },
+  {
+    key: 'lowerThird.preacher', nums: [33], name: 'Preacher ID – Lower Third', category: 3, component: 'lowerThird', preset: 'preacher', slot: 'lower',
+    fields: nameFields('Preacher'), defaults: { name: '', title: 'Preacher', department: '', align: 'left' }, defaultTargets: ALL,
+    sampleData: { name: 'Sample Name', title: 'Preacher', department: '', align: 'left' },
+  },
+  {
+    key: 'lowerThird.pastor', nums: [46], name: 'Pastor', category: 4, component: 'lowerThird', preset: 'pastor', slot: 'lower',
+    fields: nameFields('Pastor'), defaults: { name: '', title: 'Pastor', department: '', align: 'left' }, defaultTargets: ALL,
+    sampleData: { name: 'Sample Name', title: 'Pastor', department: '', align: 'left' },
+  },
+  {
+    key: 'card.announcement', nums: [58], name: 'Announcement', category: 5, component: 'card', preset: 'announcement', slot: 'fullscreen',
+    fields: [
+      { key: 'kicker', label: 'Small heading', type: 'text', max: 40 },
+      { key: 'heading', label: 'Heading', type: 'text', max: 80 },
+      { key: 'body', label: 'Details', type: 'textarea', rows: 4, max: 500 },
+      { key: 'when', label: 'When', type: 'text', max: 60 },
+      { key: 'where', label: 'Where', type: 'text', max: 60 },
+    ],
+    defaults: { kicker: 'Announcement', heading: '', body: '', when: '', where: '' },
+    defaultTargets: ALL,
+    sampleData: { kicker: 'Announcement', heading: 'Workers’ meeting', body: 'All workers are invited to a short meeting straight after the service.', when: 'Sunday, after service', where: 'Main hall' },
+  },
+  {
+    key: 'badge.live', nums: [94], name: 'LIVE Badge', category: 7, component: 'badge', preset: 'live', slot: 'badge',
+    fields: [
+      { key: 'label', label: 'Text', type: 'text', max: 16 },
+      { key: 'corner', label: 'Corner', type: 'select', options: [['tr', 'Top right'], ['tl', 'Top left']] },
+    ],
+    defaults: { label: 'LIVE', corner: 'tr' }, defaultTargets: STREAM, sampleData: { label: 'LIVE', corner: 'tr' }, sources: ['live'],
+  },
+  {
+    key: 'logo.watermark', nums: [99, 207], name: 'Church Logo Watermark', category: 7, component: 'logo', preset: 'watermark', slot: 'watermark',
+    fields: [
+      { key: 'corner', label: 'Corner', type: 'select', options: [['tr', 'Top right'], ['tl', 'Top left'], ['br', 'Bottom right'], ['bl', 'Bottom left']] },
+      { key: 'opacity', label: 'Opacity (%)', type: 'number', min: 20, max: 100 },
+    ],
+    defaults: { corner: 'tl', opacity: 85 }, defaultTargets: STREAM, sampleData: { corner: 'tl', opacity: 85 },
+  },
+  {
+    key: 'bar.copyright', nums: [108], name: 'Copyright Information', category: 7, component: 'bar', preset: 'copyright', slot: 'banner',
+    fields: [
+      { key: 'song', label: 'Song title', type: 'text', max: 80 },
+      { key: 'writers', label: 'Writers', type: 'text', max: 120 },
+      { key: 'copyright', label: 'Copyright line', type: 'text', max: 160, placeholder: '© 2020 Publisher' },
+      { key: 'ccliSong', label: 'CCLI song number', type: 'text', max: 12 },
+    ],
+    defaults: { song: '', writers: '', copyright: '', ccliSong: '' }, defaultTargets: STREAM,
+    sampleData: { song: 'Sample song', writers: 'Sample Writer', copyright: '© Sample Publisher', ccliSong: '1234567' }, sources: ['settings', 'song'],
+  },
+  {
+    key: 'countdown.service', nums: [109], name: 'Service Countdown', category: 8, component: 'countdown', preset: 'service', slot: 'lower',
+    fields: [
+      { key: 'label', label: 'Text', type: 'text', max: 50 },
+      { key: 'target', label: 'Counts down to', type: 'datetime', help: 'UK time' },
+    ],
+    defaults: { label: 'Service starts in', target: '' }, defaultTargets: ALL,
+    sampleData: { label: 'Service starts in', target: '2026-11-29T10:30' }, sources: ['calendar'],
+  },
+  {
+    key: 'timer.speaker', nums: [116], name: 'Speaker Time Countdown', category: 8, component: 'timer', preset: 'speaker', slot: 'badge',
+    fields: [{ key: 'label', label: 'Label on screen', type: 'text', max: 40 }],
+    defaults: { label: '', view: 'countdown' }, defaultTargets: STAGE, sampleData: { label: 'Sermon', view: 'countdown' },
+  },
+  {
+    key: 'ticker.news', nums: [191], name: 'Scrolling News Ticker', category: 14, component: 'ticker', preset: 'news', slot: 'ticker',
+    fields: [
+      { key: 'label', label: 'Tag', type: 'text', max: 20 },
+      { key: 'items', label: 'Messages (one per line)', type: 'textarea', rows: 5, max: 2000 },
+      { key: 'speed', label: 'Speed', type: 'select', options: [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']] },
+    ],
+    defaults: { label: 'News', items: '', speed: 'normal' }, defaultTargets: STREAM,
+    sampleData: { label: 'News', items: 'Welcome to RCCG Throne of Grace\nPrayer meeting every Wednesday\nVisit our website for sermons and events', speed: 'normal' },
+  },
+  // ---- 17. Speaker and preacher timers. All are views of the one shared timer.
+  timerPreset(218, 'preacher', 'Preacher Countdown Timer', 'countdown'),
+  timerPreset(219, 'guestMinister', 'Guest Minister Speaking Timer', 'countdown'),
+  timerPreset(220, 'sermonLimit', 'Sermon Time Limit Timer', 'until', {
+    fields: [{ key: 'label', label: 'Label on screen', type: 'text', max: 40 }, { key: 'until', label: 'Finish by (UK time)', type: 'text', max: 5, placeholder: '12:40' }],
+    defaults: { label: 'Finish by', view: 'until', until: '' }, sampleData: { label: 'Finish by', view: 'until', until: '12:40' },
+  }),
+  timerPreset(221, 'presentation', 'Presentation Countdown', 'countdown', { defaultTargets: { obs: true, freeshow: true, stage: true } }),
+  timerPreset(222, 'remaining', 'Speaker Time Remaining', 'remaining'),
+  timerPreset(223, 'warn5', '5-Minute Warning Timer', 'warn5'),
+  timerPreset(224, 'warn2', '2-Minute Warning Timer', 'warn2'),
+  timerPreset(225, 'warn1', '1-Minute Warning Timer', 'warn1'),
+  timerPreset(226, 'overtime', 'Overtime Warning Timer', 'overtime'),
+  timerPreset(227, 'grace', 'Speaker Grace Period Timer', 'grace'),
+];
+
+export const TEMPLATES: Record<string, Template> = Object.fromEntries(LIST.map((t) => [t.key, t]));
+export const TEMPLATE_LIST = LIST;
+
+/** Checks and cleans data typed on the control page. Unknown keys are dropped; text is cut to its maximum. */
+export function cleanData(template: string, data: Record<string, unknown>): Record<string, unknown> {
+  const t = TEMPLATES[template];
+  if (!t) return {};
+  const out: Record<string, unknown> = { ...t.defaults };
+  for (const f of t.fields) {
+    const v = data[f.key];
+    if (v === undefined) continue;
+    if (f.type === 'number') {
+      const n = Number(v);
+      if (Number.isFinite(n)) out[f.key] = Math.min(f.max ?? Infinity, Math.max(f.min ?? -Infinity, Math.round(n)));
+    } else if (f.type === 'toggle') out[f.key] = !!v;
+    else if (f.type === 'select') {
+      if (f.options.some(([k]) => k === String(v))) out[f.key] = String(v);
+    } else out[f.key] = String(v).slice(0, (f as { max?: number }).max ?? 500);
+  }
+  return out;
+}

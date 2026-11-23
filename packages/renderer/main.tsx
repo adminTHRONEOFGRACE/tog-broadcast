@@ -1,0 +1,110 @@
+// Overlay page: /o/:output?k=KEY[&quality=lite|full|auto][&fps=30|60][&debug=1]
+// Transparent 1920×1080 for OBS Browser Source and FreeShow Website item. Never blanks on a network error.
+import { render as mount } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import './overlay.css';
+import { Sync, type Status } from '../core/client';
+import { visibleOn, type Doc } from '../core/state';
+import { SLOT_Z, OUTPUTS, type Item, type OutputId } from '../core/types';
+import { render, TICKING, type Ctx } from './templates';
+
+const q = new URLSearchParams(location.search);
+const output = (location.pathname.split('/')[2] || 'obs') as OutputId;
+const key = q.get('k') || '';
+const debug = q.get('debug') === '1';
+const OUT_MS = 380;
+
+function useScale() {
+  const [s, set] = useState(1);
+  useEffect(() => {
+    const f = () => set(Math.min(innerWidth / 1920, innerHeight / 1080));
+    f();
+    addEventListener('resize', f);
+    return () => removeEventListener('resize', f);
+  }, []);
+  return s;
+}
+
+/** Keeps items that just went off on screen long enough to animate out. */
+function useLeaving(items: Item[]) {
+  const [leaving, setLeaving] = useState<Item[]>([]);
+  const prev = useRef<Item[]>([]);
+  useEffect(() => {
+    const ids = new Set(items.map((i) => i.id));
+    const gone = prev.current.filter((p) => !ids.has(p.id));
+    prev.current = items;
+    if (!gone.length) return;
+    const goneIds = new Set(gone.map((g) => g.id));
+    setLeaving((l) => [...l.filter((x) => !goneIds.has(x.id)), ...gone]);
+    // Not cancelled by later updates: the item must always finish leaving.
+    setTimeout(() => setLeaving((l) => l.filter((x) => !gone.includes(x))), OUT_MS);
+  }, [items]);
+  return leaving.filter((l) => !items.some((i) => i.id === l.id));
+}
+
+function Fps() {
+  const [fps, setFps] = useState(0);
+  useEffect(() => {
+    let n = 0, t0 = performance.now(), raf = 0;
+    const loop = (t: number) => {
+      n++;
+      if (t - t0 >= 1000) { setFps(n); n = 0; t0 = t; }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <div class="fps">{fps} fps</div>;
+}
+
+function App() {
+  const [doc, setDoc] = useState<Doc | null>(null);
+  const [status, setStatus] = useState<Status>('connecting');
+  const [now, setNow] = useState(Date.now());
+  const [sync] = useState(() =>
+    OUTPUTS.includes(output) && key
+      ? new Sync({ role: 'display', output, key, cacheKey: 'tog-o-' + output, onChange: (d) => setDoc({ ...d }), onStatus: setStatus })
+      : null,
+  );
+  const scale = useScale();
+  const items = useMemo(() => (doc ? visibleOn(doc.state, output) : []), [doc]);
+  const leaving = useLeaving(items);
+
+  // Redraw every second only while a clock or countdown is on air (idle pages cost no CPU).
+  const ticking = items.some((i) => TICKING(i.template));
+  useEffect(() => {
+    if (!ticking || !sync) return;
+    const id = setInterval(() => setNow(sync.now()), 250);
+    return () => clearInterval(id);
+  }, [ticking]);
+
+  if (!doc) return null;
+  const cfg = doc.state.outputs[output];
+  const opaque = output === 'stage';
+  const cls = ['stage', cfg?.mode === 'fullframe' && !opaque ? 'fullframe' : '', opaque ? 'opaque' : '', cfg?.reduceMotion ? 'reduce' : ''].join(' ');
+  const all = [...items.map((i) => ({ i, out: false })), ...leaving.map((i) => ({ i, out: true }))].sort((a, b) => SLOT_Z[a.i.slot] - SLOT_Z[b.i.slot] || a.i.takenAt - b.i.takenAt);
+  const corner: Record<string, number> = {};
+  const t = sync ? sync.now() : now;
+  return (
+    <div class={cls} data-theme={cfg?.theme || 'throne'} style={`transform:scale(${scale});--safe:${cfg?.safeArea ?? 0}%`}>
+      <div class="safe">
+        {all.map(({ i, out }) => {
+          let badgeIndex = 0;
+          if (i.slot === 'badge') {
+            const c = String((i.data as Record<string, unknown>).corner || 'tr');
+            badgeIndex = corner[c] = (corner[c] ?? -1) + 1;
+          }
+          const c: Ctx = { state: doc.state, output, now: t, badgeIndex };
+          return (
+            <div key={i.id} class={'it' + (out ? ' out' : '')} style={`z-index:${SLOT_Z[i.slot]}`} data-template={i.template}>
+              <div class="fx">{render(i, c)}</div>
+            </div>
+          );
+        })}
+      </div>
+      {debug && <><div class="guide" /><Fps /><div class="status">{output} · {status}</div></>}
+    </div>
+  );
+}
+
+mount(<App />, document.getElementById('app')!);

@@ -1,0 +1,5 @@
+/* Bundled fonts (SIL Open Font License): no Google Fonts or CDN, so offline works. Latin only, to keep it small. */
+@font-face{font-family:Montserrat;font-style:normal;font-weight:700;font-display:block;src:url('../../node_modules/@fontsource/montserrat/files/montserrat-latin-700-normal.woff2') format('woff2')}
+@font-face{font-family:Montserrat;font-style:normal;font-weight:800;font-display:block;src:url('../../node_modules/@fontsource/montserrat/files/montserrat-latin-800-normal.woff2') format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:block;src:url('../../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:block;src:url('../../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2') format('woff2')}

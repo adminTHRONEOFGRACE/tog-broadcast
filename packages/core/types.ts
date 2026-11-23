@@ -1,0 +1,86 @@
+import type { HLC } from './hlc';
+
+export type OutputId = 'obs' | 'freeshow' | 'stage';
+export const OUTPUTS: OutputId[] = ['obs', 'freeshow', 'stage'];
+export const OUTPUT_LABEL: Record<OutputId, string> = { obs: 'OBS', freeshow: 'FreeShow', stage: 'Stage' };
+
+export interface OutputConfig {
+  id: OutputId;
+  enabled: boolean;
+  /** fullframe = opaque branded background (FreeShow fallback if it can't show transparency) */
+  mode: 'overlay' | 'fullframe';
+  quality: 'auto' | 'lite' | 'full';
+  fps: 30 | 60;
+  /** % inset for title-safe area */
+  safeArea: number;
+  theme: string;
+  /** master clear for this output */
+  blackout: boolean;
+  reduceMotion: boolean;
+}
+
+export type Slot = 'background' | 'frame' | 'fullscreen' | 'lower' | 'banner' | 'ticker' | 'badge' | 'watermark' | 'transition';
+
+export const SLOT_Z: Record<Slot, number> = {
+  background: 0, frame: 10, fullscreen: 20, lower: 30, banner: 40, ticker: 45, badge: 50, watermark: 55, transition: 60,
+};
+/** How many items a slot may show at once, per output. Taking one more animates the oldest out. */
+export const SLOT_MAX: Record<Slot, number> = {
+  background: 1, frame: 1, fullscreen: 1, lower: 1, banner: 2, ticker: 1, badge: 3, watermark: 1, transition: 1,
+};
+
+export interface Item {
+  id: string;
+  template: string;
+  data: Record<string, unknown>;
+  targets: Record<OutputId, boolean>;
+  state: 'cued' | 'on' | 'off';
+  slot: Slot;
+  /** when it was last taken (ms); orders items within a slot */
+  takenAt: number;
+  autoOutMs?: number;
+  /** position in the list on the control page */
+  order: number;
+  updatedBy: string;
+}
+
+/** One shared speaker clock: #116 and #218–227 are views of it. */
+export interface TimerState {
+  running: boolean;
+  /** server ms when it was last started; meaningful only while running */
+  startedAt: number;
+  /** ms already elapsed before the last start */
+  elapsedMs: number;
+  durationMs: number;
+  /** ms allowed after zero before overtime (#227); 0 = off */
+  graceMs: number;
+  /** clock-time target for #220 (ms since epoch), 0 = none */
+  untilMs: number;
+  label: string;
+  silent: boolean;
+}
+
+export interface Settings {
+  churchName: string;
+  location: string;
+  /** CCLI licence number, shown by #108 Copyright Information */
+  ccliLicence: string;
+  /** shown by #213 Motto Overlay; empty = template hidden from the gallery */
+  motto: string;
+  website: string;
+  liveManual: boolean;
+}
+
+export interface State {
+  v: 1;
+  outputs: Record<OutputId, OutputConfig>;
+  items: Record<string, Item>;
+  timer: TimerState;
+  settings: Settings;
+}
+
+export interface Op {
+  path: string[];
+  value: unknown;
+  hlc: HLC;
+}

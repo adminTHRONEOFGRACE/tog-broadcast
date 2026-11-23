@@ -1,0 +1,262 @@
+import { describe, expect, test } from 'bun:test';
+import { Clock, compare, encode } from '../../packages/core/hlc';
+import { RoomCore } from '../../packages/core/room';
+import { applyOps, clearOps, makeItem, newDoc, takeOps, visibleOn, type Doc } from '../../packages/core/state';
+import { pages, TEMPLATE_LIST, TEMPLATES } from '../../packages/core/templates';
+import { fmt, timerView } from '../../packages/core/timer';
+import { londonTimeToday, londonToEpoch } from '../../packages/core/uktime';
+import { checkWrite } from '../../packages/core/validate';
+import type { Op } from '../../packages/core/types';
+
+const T0 = Date.UTC(2026, 10, 29, 10, 0, 0);
+
+describe('Hybrid Logical Clock', () => {
+  test('ticks increase even when the wall clock stands still or goes back', () => {
+    let wall = 1000;
+    const c = new Clock('a', () => wall);
+    const a = c.tick();
+    const b = c.tick();
+    wall = 500;
+    const d = c.tick();
+    expect(compare(a, b)).toBe(-1);
+    expect(compare(b, d)).toBe(-1);
+  });
+  test('observing a remote clock moves past it', () => {
+    const c = new Clock('a', () => 1000);
+    c.observe(encode(5000, 7, 'b'));
+    expect(compare(c.tick(), encode(5000, 7, 'b'))).toBe(1);
+  });
+});
+
+describe('merge (last writer wins per field)', () => {
+  const op = (path: string[], value: unknown, ms: number, node = 'x'): Op => ({ path, value, hlc: encode(ms, 0, node) });
+
+  test('any order of the same ops gives the same state', () => {
+    const item = makeItem('lowerThird.pastor', 'item000001', 't', 1);
+    const ops: Op[] = [
+      op(['items', 'item000001'], item, 1),
+      op(['items', 'item000001', 'data', 'name'], 'A', 2),
+      op(['items', 'item000001', 'data', 'name'], 'B', 3, 'y'),
+      op(['items', 'item000001', 'targets', 'stage'], true, 4),
+      op(['settings', 'ccliLicence'], '123', 5),
+      op(['items', 'item000001', 'data'], { ...item.data, name: 'C', title: 'T' }, 2, 'z'),
+      op(['items', 'item000002'], makeItem('badge.live', 'item000002', 't', 2), 6),
+      op(['items', 'item000002'], null, 7),
+      op(['items', 'item000002', 'data', 'label'], 'late', 8),
+    ];
+    const ref = newDoc();
+    applyOps(ref, ops);
+    const want = JSON.stringify(ref.state);
+    for (let n = 0; n < 300; n++) {
+      const shuffled = [...ops].sort(() => Math.random() - 0.5);
+      const d = newDoc();
+      applyOps(d, shuffled);
+      expect(JSON.stringify(d.state)).toBe(want);
+    }
+    expect(ref.state.items.item000001.data.name).toBe('B');
+    expect(ref.state.items.item000001.data.title).toBe('T');
+    expect(ref.state.items.item000002).toBeUndefined();
+  });
+
+  test('refuses writes outside the state', () => {
+    const d = newDoc();
+    expect(applyOps(d, [op(['__proto__', 'x'], 1, 1)]).length).toBe(0);
+    expect(applyOps(d, [op(['settings', 'a/b'], 1, 1)]).length).toBe(0);
+    // An early field of an item that hasn't arrived is held, but is not an item until the item itself arrives.
+    applyOps(d, [op(['items', 'early00001', 'data', 'name'], 'x', 1)]);
+    expect(visibleOn(d.state, 'obs')).toEqual([]);
+    expect(checkWrite(['items', 'early00001', 'data', 'name'], 'y', d.state.items, 't')).toBeUndefined();
+  });
+});
+
+describe('take and clear', () => {
+  const room = () => {
+    const r = new RoomCore('test', undefined, () => T0);
+    const add = (tpl: string, id: string) => r.handle({ v: 1, t: 'patch', ops: [{ path: ['items', id], value: makeItem(tpl, id, 't', 1), hlc: '' }] }, 't');
+    return { r, add };
+  };
+
+  test('one item per slot per screen: taking a second lower third hides the first', () => {
+    const { r, add } = room();
+    add('lowerThird.pastor', 'pastor0001');
+    add('title.sermon', 'sermon0001');
+    r.handle({ v: 1, t: 'take', itemId: 'pastor0001' }, 't');
+    r.handle({ v: 1, t: 'take', itemId: 'sermon0001' }, 't');
+    expect(r.doc.state.items.pastor0001.state).toBe('off');
+    expect(r.doc.state.items.sermon0001.state).toBe('on');
+  });
+
+  test('different screens do not collide', () => {
+    const { r, add } = room();
+    add('lowerThird.pastor', 'pastor0001');
+    add('title.sermon', 'sermon0001');
+    r.handle({ v: 1, t: 'patch', ops: [{ path: ['items', 'pastor0001', 'targets', 'freeshow'], value: false, hlc: '' }] }, 't');
+    r.handle({ v: 1, t: 'patch', ops: [{ path: ['items', 'sermon0001', 'targets', 'obs'], value: false, hlc: '' }] }, 't');
+    r.handle({ v: 1, t: 'take', itemId: 'pastor0001' }, 't');
+    r.handle({ v: 1, t: 'take', itemId: 'sermon0001' }, 't');
+    expect(visibleOn(r.doc.state, 'obs').map((i) => i.id)).toEqual(['pastor0001']);
+    expect(visibleOn(r.doc.state, 'freeshow').map((i) => i.id)).toEqual(['sermon0001']);
+  });
+
+  test('badges stack up to three', () => {
+    const { r, add } = room();
+    for (const id of ['badge00001', 'badge00002', 'badge00003', 'badge00004']) {
+      add('badge.live', id);
+      r.handle({ v: 1, t: 'take', itemId: id }, 't');
+    }
+    expect(visibleOn(r.doc.state, 'obs').length).toBe(3);
+    expect(r.doc.state.items.badge00001.state).toBe('off');
+  });
+
+  test('clearing one screen keeps the item on the other', () => {
+    const { r, add } = room();
+    add('lowerThird.pastor', 'pastor0001');
+    r.handle({ v: 1, t: 'take', itemId: 'pastor0001' }, 't');
+    r.handle({ v: 1, t: 'clear', output: 'obs' }, 't');
+    expect(visibleOn(r.doc.state, 'obs').length).toBe(0);
+    expect(visibleOn(r.doc.state, 'freeshow').length).toBe(1);
+    r.handle({ v: 1, t: 'clear', output: 'all' }, 't');
+    expect(visibleOn(r.doc.state, 'freeshow').length).toBe(0);
+  });
+
+  test('next/previous stay inside the lyrics', () => {
+    const { r, add } = room();
+    add('lyrics.ltWorship', 'lyrics0001');
+    r.handle({ v: 1, t: 'patch', ops: [{ path: ['items', 'lyrics0001', 'data', 'text'], value: 'a\nb\nc\nd\ne', hlc: '' }] }, 't');
+    for (let i = 0; i < 5; i++) r.handle({ v: 1, t: 'step', itemId: 'lyrics0001', dir: 1 }, 't');
+    expect(r.doc.state.items.lyrics0001.data.line).toBe(2); // 5 lines, 2 per screen = 3 screens
+    r.handle({ v: 1, t: 'step', itemId: 'lyrics0001', dir: -1 }, 't');
+    expect(r.doc.state.items.lyrics0001.data.line).toBe(1);
+  });
+
+  test('takeOps ignores unknown items', () => {
+    const d: Doc = newDoc();
+    expect(takeOps(d.state, 'missing', () => encode(1, 0, 'a'), 1)).toEqual([]);
+    expect(clearOps(d.state, 'all', () => encode(1, 0, 'a'))).toEqual([]);
+  });
+});
+
+describe('sync: three controls, four displays, random delivery', () => {
+  test('every copy ends identical', () => {
+    const room = new RoomCore('cloud', undefined, () => T0);
+    const displays: Doc[] = [newDoc(), newDoc(), newDoc(), newDoc()];
+    const queues: Op[][][] = displays.map(() => []);
+    const ids = ['item000001', 'item000002', 'item000003'];
+    const send = (m: any, who: string) => {
+      const res = room.handle(m, who);
+      // Each display gets the patch, but connections drop and reconnect at random.
+      queues.forEach((q) => q.push(res.ops));
+    };
+    ids.forEach((id, i) => send({ v: 1, t: 'patch', ops: [{ path: ['items', id], value: makeItem(i ? 'title.sermon' : 'lowerThird.pastor', id, 'c', i), hlc: '' }] }, 'c' + i));
+    for (let n = 0; n < 400; n++) {
+      const id = ids[n % 3];
+      const r = Math.random();
+      if (r < 0.3) send({ v: 1, t: 'take', itemId: id }, 'c' + (n % 3));
+      else if (r < 0.5) send({ v: 1, t: 'hide', itemId: id }, 'c1');
+      else if (r < 0.8) send({ v: 1, t: 'patch', ops: [{ path: ['items', id, 'data', 'title'], value: 'v' + n, hlc: '' }] }, 'c2');
+      else send({ v: 1, t: 'patch', ops: [{ path: ['items', id, 'targets', 'freeshow'], value: r < 0.9, hlc: '' }] }, 'c0');
+      // A display that "reconnects" gets a snapshot; others get the queued patches in shuffled order.
+      displays.forEach((d, i) => {
+        if (Math.random() < 0.05) {
+          displays[i] = JSON.parse(JSON.stringify(room.doc));
+          queues[i] = [];
+        }
+      });
+    }
+    displays.forEach((d, i) => applyOps(d, queues[i].flat().sort(() => Math.random() - 0.5)));
+    for (const d of displays) expect(JSON.stringify(d.state)).toBe(JSON.stringify(room.doc.state));
+  });
+});
+
+describe('speaker timer', () => {
+  const base = { running: true, startedAt: T0, elapsedMs: 0, durationMs: 10 * 60_000, graceMs: 2 * 60_000, untilMs: 0, label: '', silent: false };
+  test('warning chain: 5 → 2 → 1 → grace → overtime', () => {
+    const at = (min: number) => timerView(base, T0 + min * 60_000).phase;
+    expect(at(1)).toBe('ok');
+    expect(at(5.5)).toBe('warn5');
+    expect(at(8.5)).toBe('warn2');
+    expect(at(9.5)).toBe('warn1');
+    expect(at(10.5)).toBe('grace');
+    expect(at(12.5)).toBe('over');
+    expect(timerView(base, T0 + 12.5 * 60_000).overMs).toBe(30_000);
+  });
+  test('no grace period goes straight to overtime', () => {
+    expect(timerView({ ...base, graceMs: 0 }, T0 + 10 * 60_000 + 1000).phase).toBe('over');
+  });
+  test('pause keeps the elapsed time', () => {
+    const r = new RoomCore('t', undefined, () => T0);
+    r.handle({ v: 1, t: 'timer', action: 'set', value: 10 * 60_000 }, 'x');
+    r.handle({ v: 1, t: 'timer', action: 'start' }, 'x');
+    const later = new RoomCore('t', r.doc, () => T0 + 60_000);
+    later.handle({ v: 1, t: 'timer', action: 'pause' }, 'x');
+    expect(later.doc.state.timer.elapsedMs).toBe(60_000);
+    expect(timerView(later.doc.state.timer, T0 + 999_999).remainingMs).toBe(9 * 60_000);
+  });
+  test('adding a minute during a warning moves out of it', () => {
+    const t = { ...base };
+    expect(timerView(t, T0 + 9.5 * 60_000).phase).toBe('warn1');
+    expect(timerView({ ...t, durationMs: t.durationMs + 60_000 }, T0 + 9.5 * 60_000).phase).toBe('warn2');
+  });
+  test('formatting', () => {
+    expect(fmt(65_000)).toBe('1:05');
+    expect(fmt(64_001)).toBe('1:05');
+    expect(fmt(3_725_000)).toBe('1:02:05');
+    expect(fmt(-12_000)).toBe('-0:12');
+    expect(fmt(12_000, true)).toBe('+0:12');
+  });
+});
+
+describe('UK time (Europe/London)', () => {
+  test('winter is UTC, summer is UTC+1', () => {
+    expect(londonToEpoch('2026-11-29T10:30')).toBe(Date.UTC(2026, 10, 29, 10, 30));
+    expect(londonToEpoch('2026-07-05T10:30')).toBe(Date.UTC(2026, 6, 5, 9, 30));
+  });
+  test('either side of the October and March clock changes', () => {
+    expect(londonToEpoch('2026-10-24T10:00')).toBe(Date.UTC(2026, 9, 24, 9, 0)); // Saturday, still BST
+    expect(londonToEpoch('2026-10-25T10:00')).toBe(Date.UTC(2026, 9, 25, 10, 0)); // Sunday, GMT
+    expect(londonToEpoch('2027-03-27T10:00')).toBe(Date.UTC(2027, 2, 27, 10, 0)); // Saturday, GMT
+    expect(londonToEpoch('2027-03-28T10:00')).toBe(Date.UTC(2027, 2, 28, 9, 0)); // Sunday, BST
+  });
+  test('#220 finish-by time today', () => {
+    expect(londonTimeToday('12:40', Date.UTC(2026, 10, 29, 11, 0))).toBe(Date.UTC(2026, 10, 29, 12, 40));
+    expect(Number.isNaN(londonTimeToday('lunch', T0))).toBe(true);
+  });
+});
+
+describe('templates and validation', () => {
+  test('every template has its fields, defaults and sample data', () => {
+    for (const t of TEMPLATE_LIST) {
+      for (const f of t.fields) expect(f.key in t.defaults).toBe(true);
+      expect(Object.keys(t.sampleData).length).toBeGreaterThan(0);
+    }
+  });
+  test('speaker timers #218–227 are all there, Stage only by default except #221', () => {
+    for (let n = 218; n <= 227; n++) {
+      const t = TEMPLATE_LIST.find((x) => x.nums.includes(n));
+      expect(t).toBeDefined();
+      expect(t!.defaultTargets.stage).toBe(true);
+      expect(t!.defaultTargets.obs).toBe(n === 221);
+    }
+  });
+  test('the 12 core templates are present', () => {
+    for (const n of [1, 16, 17, 31, 33, 46, 58, 94, 99, 109, 116, 191]) expect(TEMPLATE_LIST.some((t) => t.nums.includes(n))).toBe(true);
+  });
+  test('long passages split into pages without breaking words', () => {
+    const p = pages('word '.repeat(200), 100);
+    expect(p.length).toBeGreaterThan(5);
+    expect(p.every((x) => x.length <= 100 && !x.startsWith(' '))).toBe(true);
+  });
+  test('control writes are checked', () => {
+    const items = { item000001: makeItem('lowerThird.pastor', 'item000001', 't', 1) };
+    expect(checkWrite(['items', 'item000001', 'state'], 'on', items, 't')).toBeUndefined();
+    expect(checkWrite(['items', 'item000001', 'data', 'name'], 'x'.repeat(500), items, 't')!.value).toHaveLength(60);
+    expect(checkWrite(['items', 'item000001', 'data', 'evil'], 'x', items, 't')).toBeUndefined();
+    expect(checkWrite(['settings', 'ccliLicence'], '1234567', items, 't')!.value).toBe('1234567');
+    expect(checkWrite(['settings', 'ccliLicence'], 'abc', items, 't')).toBeUndefined();
+    expect(checkWrite(['outputs', 'obs', 'fps'], 144, items, 't')).toBeUndefined();
+    expect(checkWrite(['items', 'item000001'], makeItem('badge.live', 'item000001', 't', 1), items, 't')).toBeUndefined();
+    const created = checkWrite(['items', 'item000002'], { id: 'item000002', template: 'badge.live', data: { label: '<b>LIVE</b>' }, state: 'on' }, items, 't');
+    expect((created!.value as any).state).toBe('cued');
+    expect(TEMPLATES['badge.live']).toBeDefined();
+  });
+});

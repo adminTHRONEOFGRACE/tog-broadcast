@@ -1,0 +1,114 @@
+// Worker tog-broadcast: broadcast.rccgthroneofgracehessleuk.org
+//   /o/:output?k=…   overlay page for OBS, FreeShow or Stage (display-only link)
+//   /control         control page (Cloudflare Access sign-in)
+//   /ws              live connection (displays with their key; controls signed in)
+//   /api/admin/*     display links and activity (signed in)
+import { verifyAccess, type AccessEnv } from './access';
+import { OUTPUTS, type OutputId } from '../../../packages/core/types';
+import type { OverlayRoom } from './room';
+
+export { OverlayRoom } from './room';
+
+interface Env extends AccessEnv {
+  ASSETS: Fetcher;
+  ROOM: DurableObjectNamespace<OverlayRoom>;
+}
+
+const SECURITY = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Robots-Tag': 'noindex, nofollow',
+};
+// Overlay pages may be framed only by our own control page (its live previews).
+const CSP_DISPLAY = "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
+const CSP_CONTROL = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
+/** Same-site check for writes and control WebSockets. Compares with the Host the browser used
+ *  (local development rewrites the URL to the custom domain, but keeps the Host header). */
+function sameOrigin(req: Request, url: URL) {
+  const o = req.headers.get('Origin');
+  if (!o) return false;
+  try {
+    const h = new URL(o).host;
+    return h === url.host || h === req.headers.get('Host');
+  } catch {
+    return false;
+  }
+}
+
+const room = (env: Env) => env.ROOM.get(env.ROOM.idFromName('main'));
+
+async function page(env: Env, req: Request, file: string, csp: string) {
+  const r = await env.ASSETS.fetch(new Request(new URL('/' + file, req.url), { method: 'GET' }));
+  const h = new Headers(r.headers);
+  for (const [k, v] of Object.entries(SECURITY)) h.set(k, v);
+  h.set('Content-Security-Policy', csp);
+  h.set('Cache-Control', 'no-store');
+  return new Response(r.body, { status: r.status, headers: h });
+}
+
+const json = (v: unknown, status = 200) =>
+  new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY } });
+
+const notSignedIn = (env: Env) =>
+  !env.ACCESS_AUD && env.DEV_AUTH !== 'local'
+    ? new Response('The control page is not switched on yet: the Access application has not been set up (ACCESS_AUD).', { status: 503, headers: SECURITY })
+    : new Response('Please sign in.', { status: 401, headers: SECURITY });
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url);
+    const p = url.pathname;
+
+    if (p === '/healthz') return json({ ok: true });
+
+    // ---- overlay pages: no sign-in; the key is checked when the page connects
+    const o = /^\/o\/([a-z]+)\/?$/.exec(p);
+    if (o) {
+      if (!OUTPUTS.includes(o[1] as OutputId)) return new Response('Not found', { status: 404, headers: SECURITY });
+      return page(env, req, 'o.html', CSP_DISPLAY);
+    }
+
+    // ---- live connection
+    if (p === '/ws') {
+      if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+      const role = url.searchParams.get('role');
+      const fwd = new Request(req);
+      if (role === 'control') {
+        // Browsers send Origin on WebSocket upgrades: refuse other sites (cross-site WebSocket hijacking).
+        if (!sameOrigin(req, url)) return new Response('Forbidden', { status: 403 });
+        const who = await verifyAccess(req, env);
+        if (!who) return notSignedIn(env);
+        fwd.headers.set('X-Who', who.email);
+      } else fwd.headers.delete('X-Who');
+      return room(env).fetch(fwd);
+    }
+
+    // ---- control page and admin API: signed in only
+    if (p === '/control' || p.startsWith('/control/') || p.startsWith('/api/admin/')) {
+      const who = await verifyAccess(req, env);
+      if (!who) return notSignedIn(env);
+      if (p.startsWith('/api/admin/')) {
+        if (req.method === 'POST' && !sameOrigin(req, url)) return json({ error: 'Forbidden' }, 403);
+        if (p === '/api/admin/links' && req.method === 'GET') return json({ links: await room(env).getLinks(), who: who.email });
+        if (p === '/api/admin/links/rotate' && req.method === 'POST') {
+          const body = (await req.json().catch(() => ({}))) as { output?: string };
+          if (!OUTPUTS.includes(body.output as OutputId)) return json({ error: 'Unknown output' }, 400);
+          return json({ links: await room(env).rotate(body.output as OutputId) });
+        }
+        if (p === '/api/admin/activity' && req.method === 'GET') return json({ log: await room(env).activity() });
+        return json({ error: 'Not found' }, 404);
+      }
+      return page(env, req, 'control.html', CSP_CONTROL);
+    }
+
+    if (p === '/') return Response.redirect(url.origin + '/control', 302);
+
+    // ---- built files (scripts, styles, fonts, logo)
+    const r = await env.ASSETS.fetch(req);
+    const h = new Headers(r.headers);
+    for (const [k, v] of Object.entries(SECURITY)) h.set(k, v);
+    if (p.startsWith('/assets/') && r.ok) h.set('Cache-Control', 'public, max-age=31536000, immutable');
+    return new Response(r.body, { status: r.status, headers: h });
+  },
+};

@@ -1,0 +1,44 @@
+# TOG Broadcast
+
+Live broadcast graphics for RCCG Throne of Grace, Hessle: lyrics, Scripture, names, announcements, countdowns,
+speaker timers and more, on OBS, FreeShow and a Stage screen, all run from one control page.
+
+- Control page: `https://broadcast.rccgthroneofgracehessleuk.org/control` (Studio dock: "Broadcast overlays ↗")
+- Screen links: `/o/obs?k=…`, `/o/freeshow?k=…`, `/o/stage?k=…` (copy them from Settings on the control page)
+
+## Status
+
+| Phase | State |
+|---|---|
+| 0. Setup | Code ready. Needs the owner's Cloudflare steps: `docs/PHASE-0-OWNER-STEPS.md` |
+| 1. Engine + core templates | Built and tested locally (see below). Waiting for deployment and the FreeShow transparency test. |
+| 2. Full catalogue + library | Not started |
+| 3. Offline Hub | Not started |
+| 4. Rehearsal and handover | Not started |
+
+Phase 1 templates: #1, #16, #17, #31, #33, #46, #58, #94, #99/#207, #109, #116, #191, plus #108 (CCLI licence) and the
+speaker and preacher timers #218–227.
+
+## Run it locally
+
+```bash
+npm install
+echo DEV_AUTH=local > .dev.vars
+npm run build
+npx wrangler dev --port 8787
+```
+
+Open `http://localhost:8787/control`. Tests: `npm test`, `npm run typecheck`, `node tests/e2e/run.mjs`.
+
+## Layout
+
+```
+packages/core       state, merge rules, sync protocol, templates, timers, UK time (shared by everything)
+packages/renderer   the overlay page (/o/:output)
+packages/control    the control page (/control)
+apps/cloud          Cloudflare Worker + Durable Object "OverlayRoom"
+apps/hub            offline Hub (Phase 3)
+brand/              source/ (owner's files, untouched), processed/ (generated)
+docs/               brief, setup guides
+tests/              unit (bun) and end-to-end (Playwright)
+```

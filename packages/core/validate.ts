@@ -1,0 +1,90 @@
+// Checks every change a control page sends before the room accepts it. Shared by the cloud room and the Hub.
+import { isItem } from './state';
+import { cleanData, TEMPLATES } from './templates';
+import { OUTPUTS, type Item, type OutputId } from './types';
+
+const isOut = (v: unknown): v is OutputId => OUTPUTS.includes(v as OutputId);
+const ID = /^[A-Za-z0-9_-]{6,40}$/;
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined);
+
+const OUTPUT_FIELDS: Record<string, (v: unknown) => unknown> = {
+  enabled: (v) => (typeof v === 'boolean' ? v : undefined),
+  blackout: (v) => (typeof v === 'boolean' ? v : undefined),
+  reduceMotion: (v) => (typeof v === 'boolean' ? v : undefined),
+  mode: (v) => (v === 'overlay' || v === 'fullframe' ? v : undefined),
+  quality: (v) => (v === 'auto' || v === 'lite' || v === 'full' ? v : undefined),
+  fps: (v) => (v === 30 || v === 60 ? v : undefined),
+  safeArea: (v) => (typeof v === 'number' && v >= 0 && v <= 10 ? v : undefined),
+  theme: (v) => (v === 'throne' || v === 'royal' || v === 'light' || v === 'sober' ? v : undefined),
+};
+const TIMER_FIELDS: Record<string, (v: unknown) => unknown> = {
+  label: (v) => str(v, 40),
+  silent: (v) => (typeof v === 'boolean' ? v : undefined),
+  graceMs: (v) => (typeof v === 'number' && v >= 0 && v <= 15 * 60_000 ? Math.round(v) : undefined),
+  durationMs: (v) => (typeof v === 'number' && v >= 0 && v <= 6 * 3600_000 ? Math.round(v) : undefined),
+};
+const SETTINGS_FIELDS: Record<string, (v: unknown) => unknown> = {
+  churchName: (v) => str(v, 80),
+  location: (v) => str(v, 80),
+  ccliLicence: (v) => (typeof v === 'string' && /^[0-9 ]{0,12}$/.test(v) ? v.trim() : undefined),
+  motto: (v) => str(v, 120),
+  website: (v) => str(v, 120),
+  liveManual: (v) => (typeof v === 'boolean' ? v : undefined),
+};
+
+function cleanTargets(v: unknown): Record<OutputId, boolean> | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const o = v as Record<string, unknown>;
+  return { obs: !!o.obs, freeshow: !!o.freeshow, stage: !!o.stage };
+}
+
+export function cleanItem(v: unknown, by: string): Item | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const o = v as Record<string, unknown>;
+  const t = typeof o.template === 'string' ? TEMPLATES[o.template] : undefined;
+  if (!t || typeof o.id !== 'string' || !ID.test(o.id)) return undefined;
+  return {
+    id: o.id, template: t.key, data: cleanData(t.key, (o.data as Record<string, unknown>) || {}),
+    targets: cleanTargets(o.targets) || { ...t.defaultTargets }, state: 'cued', slot: t.slot, takenAt: 0,
+    order: typeof o.order === 'number' ? o.order : 0, updatedBy: by,
+  };
+}
+
+/** Returns the cleaned value for a path, or undefined to refuse the change.
+ *  Showing and hiding go through take/hide/clear, never a direct write of "state". */
+export function checkWrite(path: unknown, value: unknown, items: Record<string, Item>, by: string): { path: string[]; value: unknown } | undefined {
+  if (!Array.isArray(path) || !path.every((p) => typeof p === 'string')) return undefined;
+  const [root, a, b, c] = path as string[];
+  if (root === 'items' && a && ID.test(a)) {
+    if (path.length === 2) {
+      if (value === null) return { path, value: null };
+      if (items[a]) return undefined; // an item is created once; then fields change
+      const it = cleanItem(value, by);
+      return it && it.id === a ? { path, value: it } : undefined;
+    }
+    const it = items[a];
+    if (!isItem(it)) return undefined;
+    if (b === 'data' && path.length === 2 + 1) return { path, value: cleanData(it.template, (value as Record<string, unknown>) || {}) };
+    if (b === 'data' && path.length === 4 && c) {
+      const cleaned = cleanData(it.template, { [c]: value });
+      return c in cleaned && TEMPLATES[it.template].fields.some((f) => f.key === c) ? { path, value: cleaned[c] } : undefined;
+    }
+    if (b === 'targets' && path.length === 4 && isOut(c) && typeof value === 'boolean') return { path, value };
+    if (b === 'order' && path.length === 3 && typeof value === 'number') return { path, value };
+    if (b === 'state' && path.length === 3 && value === 'cued') return { path, value };
+    return undefined;
+  }
+  if (root === 'outputs' && isOut(a) && b && path.length === 3 && OUTPUT_FIELDS[b]) {
+    const v = OUTPUT_FIELDS[b](value);
+    return v === undefined ? undefined : { path, value: v };
+  }
+  if (root === 'timer' && a && path.length === 2 && TIMER_FIELDS[a]) {
+    const v = TIMER_FIELDS[a](value);
+    return v === undefined ? undefined : { path, value: v };
+  }
+  if (root === 'settings' && a && path.length === 2 && SETTINGS_FIELDS[a]) {
+    const v = SETTINGS_FIELDS[a](value);
+    return v === undefined ? undefined : { path, value: v };
+  }
+  return undefined;
+}
