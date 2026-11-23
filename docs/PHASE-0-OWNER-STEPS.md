@@ -27,9 +27,10 @@ it stays locked until step 2.
    - path `api/admin`
 4. Policy: choose the existing **"Studio: anyone can sign in (Studio team list …)"** policy. Don't make a new list of people.
    That policy lets anyone with an email code sign in, exactly as for the Studio. The Worker then checks the
-   **Studio team list** (read only, tog-site database) and only lets in people whose Studio role can go live
-   (Owner, Developer, Administrator, Editor, Author, Contributor). Members (view only), Pastoral and strangers get "can't run broadcast graphics".
-   To give someone access, add them in the Studio under Team & access, as for "Go live".
+   **Media team list** (read only, tog-site database) and only lets in active **Media department** members on the
+   Workers Portal (any level), portal admins/owner, and Studio Owners, Developers and Administrators.
+   Everyone else gets "broadcast graphics are for the Media team".
+   To give someone access, the head of Media adds them to the Media department on the Workers Portal.
 5. Save, then open the application and copy its **Application Audience (AUD) Tag**.
 6. **Workers & Pages** → **tog-broadcast** → **Settings** → **Variables and secrets** → add a **Text** variable
    `ACCESS_AUD` = the AUD tag. Save and deploy. (`keep_vars` keeps it on later deploys.)

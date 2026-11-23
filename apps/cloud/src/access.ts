@@ -64,24 +64,31 @@ export async function verifyAccess(req: Request, env: AccessEnv): Promise<Who | 
   }
 }
 
-/** Studio roles that may go live (tog-website src/roles.js, capability live.manage). */
-export const CONTROL_ROLES = ['owner', 'developer', 'admin', 'editor', 'author', 'contributor'];
+/** Studio roles that always may run broadcast graphics (top of the Studio ladder). */
+export const STUDIO_TOP = ['owner', 'developer', 'admin'];
+/** Portal roles that count as admins (tog-website src/studio.js mediaMembership). */
+export const PORTAL_ADMIN = ['admin', 'site_admin', 'owner'];
 
 export type Gate = { who: Who } | { status: 401 | 403 | 503; message: string };
 
-/** Signed in AND on the Studio team with a role that can go live. The Access policy alone lets anyone sign in
- *  (the Studio checks its own list), so this check is what keeps strangers out. Read-only; fails closed. */
+/** Signed in AND one of: an active Media team member on the Workers Portal (any level), a portal admin/owner, or a Studio
+ *  Owner/Developer/Administrator. Exactly the people who see the "Broadcast overlays" dock link in the Studio
+ *  (owner's request, 23 Nov 2026). The Access policy lets anyone sign in, so this check is what keeps strangers out.
+ *  Read-only; fails closed. */
 export async function authorise(req: Request, env: AccessEnv): Promise<Gate> {
   if (env.DEV_AUTH === 'local' && !env.ACCESS_AUD) return { who: { email: 'dev@localhost' } };
   if (!env.ACCESS_AUD || !env.TEAM_DB) return { status: 503, message: 'The control page is not switched on yet (sign-in or team list not connected).' };
   const who = await verifyAccess(req, env);
   if (!who) return { status: 401, message: 'Please sign in.' };
   try {
-    const u = await env.TEAM_DB.prepare('SELECT COALESCE(studio_role, role) AS r FROM users WHERE lower(email) = ? AND active = 1')
-      .bind(who.email).first<{ r: string }>();
-    if (u && CONTROL_ROLES.includes(u.r)) return { who };
+    const db = env.TEAM_DB;
+    const pu = await db.prepare(`SELECT id, role FROM portal_users WHERE lower(email) = ? AND status = 'active'`).bind(who.email).first<{ id: number; role: string }>();
+    if (pu && PORTAL_ADMIN.includes(pu.role)) return { who };
+    if (pu && (await db.prepare(`SELECT 1 AS ok FROM portal_depts WHERE user_id = ? AND dept = 'MEDIA' AND status = 'active'`).bind(pu.id).first())) return { who };
+    const u = await db.prepare('SELECT COALESCE(studio_role, role) AS r FROM users WHERE lower(email) = ? AND active = 1').bind(who.email).first<{ r: string }>();
+    if (u && STUDIO_TOP.includes(u.r)) return { who };
   } catch {
     return { status: 503, message: 'The team list could not be checked. Try again in a moment.' };
   }
-  return { status: 403, message: `Signed in as ${who.email}, but this address can't run broadcast graphics. Ask a Studio administrator to give you a role that can go live.` };
+  return { status: 403, message: `Signed in as ${who.email}, but broadcast graphics are for the Media team. Ask the head of Media to add you to the Media department on the Workers Portal.` };
 }

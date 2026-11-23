@@ -14,8 +14,9 @@ Where they differ, `docs/BRIEF.md` wins. Build in the brief's phase order and st
 - Never commit secrets: Hub PIN, Hub tokens, display keys, Cloudflare tokens, API keys. `.dev.vars` is git-ignored.
 - The Hub PIN is chosen by the owner at first run and stored only as an scrypt hash. Never write it in code, tests, docs or commits.
 - Display links are read-only (128-bit keys, rotatable). Display WebSockets must refuse every write message.
-- `/control`, `/api/admin/*` and control WebSockets need a verified Cloudflare Access token (`ACCESS_AUD`) AND a Studio team role that can go live,
-  read from tog-website's `tog-site` D1 (`TEAM_DB`, SELECT only, never migrate or write). The Access policy lets anyone sign in, so the team check
+- `/control`, `/api/admin/*` and control WebSockets need a verified Cloudflare Access token (`ACCESS_AUD`) AND Media team membership:
+  an active MEDIA department member on the Workers Portal (any level), a portal admin/owner, or a Studio Owner/Developer/Administrator,
+  read from tog-website's `tog-site` D1 (`TEAM_DB`, SELECT only, never migrate or write). Same people who see the Studio dock link. The Access policy lets anyone sign in, so the team check
   is the real gate. Missing `ACCESS_AUD` or `TEAM_DB`: 503, never open.
 - `DEV_AUTH=local` is for `wrangler dev` only and is ignored once `ACCESS_AUD` is set.
 - Escape all text (Preact does); URLs http(s) only; QR codes generated locally.

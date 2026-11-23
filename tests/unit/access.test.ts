@@ -15,9 +15,20 @@ async function token(claims: Record<string, unknown>) {
 }
 const good = (email: string) => ({ aud: [AUD], iss: `https://${TEAM}`, exp: Math.floor(Date.now() / 1000) + 600, email });
 
-/** A stand-in for the tog-site database: email -> effective Studio role (inactive users are left out). */
-const db = (rows: Record<string, string>, fail = false) => ({
-  prepare: () => ({ bind: (email: string) => ({ first: async () => { if (fail) throw new Error('down'); return rows[email] ? { r: rows[email] } : null; } }) }),
+/** A stand-in for the tog-site database. Answers the three queries authorise() makes, from simple tables. */
+interface Team { studio?: Record<string, string>; portal?: Record<string, { id: number; role: string }>; media?: number[] }
+const db = (t: Team, fail = false) => ({
+  prepare: (sql: string) => ({
+    bind: (arg: string | number) => ({
+      first: async () => {
+        if (fail) throw new Error('down');
+        if (sql.includes('FROM portal_users')) return t.portal?.[arg as string] ?? null;
+        if (sql.includes('FROM portal_depts')) return t.media?.includes(arg as number) ? { ok: 1 } : null;
+        if (sql.includes('FROM users')) return t.studio?.[arg as string] ? { r: t.studio[arg as string] } : null;
+        return null;
+      },
+    }),
+  }),
 }) as unknown as D1Database;
 
 const req = async (email?: string) => new Request('https://broadcast.example/control', { headers: email ? { 'Cf-Access-Jwt-Assertion': await token(good(email)) } : {} });
@@ -31,41 +42,36 @@ beforeAll(async () => {
 afterAll(() => { globalThis.fetch = realFetch; });
 
 describe('control sign-in and team check', () => {
-  const env = (rows: Record<string, string>, extra = {}) => ({ ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, TEAM_DB: db(rows), ...extra });
+  const env = (t: Team, extra = {}) => ({ ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, TEAM_DB: db(t), ...extra });
+  const media: Team = { portal: { 'm@x.org': { id: 5, role: 'worker' }, 'c@x.org': { id: 6, role: 'worker' }, 'p@x.org': { id: 7, role: 'owner' } }, media: [5], studio: { 'ed@x.org': 'editor', 'ad@x.org': 'admin' } };
+  const gate = async (email: string, t = media) => authorise(await req(email), env(t));
 
-  test('a Studio role that can go live is let in', async () => {
-    const g = await authorise(await req('media@example.org'), env({ 'media@example.org': 'contributor' }));
-    expect('who' in g && g.who.email).toBe('media@example.org');
+  test('every Media team member is let in, whatever their Studio role', async () => {
+    expect(await gate('m@x.org')).toEqual({ who: { email: 'm@x.org' } });
   });
-  test('signed in but not on the team: refused (the Access policy lets anyone sign in)', async () => {
-    const g = await authorise(await req('stranger@example.org'), env({}));
-    expect('status' in g && g.status).toBe(403);
+  test('portal owner/admin and Studio Owner/Developer/Administrator are let in', async () => {
+    expect('who' in (await gate('p@x.org'))).toBe(true);
+    expect('who' in (await gate('ad@x.org'))).toBe(true);
   });
-  test('Studio members (view only) and pastoral are refused', async () => {
-    for (const r of ['member', 'pastoral']) {
-      const g = await authorise(await req('x@example.org'), env({ 'x@example.org': r }));
-      expect('status' in g && g.status).toBe(403);
-    }
+  test('signed in but not Media team: refused (the Access policy lets anyone sign in)', async () => {
+    for (const e of ['stranger@x.org', 'c@x.org', 'ed@x.org']) expect(await gate(e)).toMatchObject({ status: 403 });
   });
   test('no token: 401', async () => {
-    const g = await authorise(await req(), env({}));
-    expect('status' in g && g.status).toBe(401);
+    expect(await authorise(await req(), env(media))).toMatchObject({ status: 401 });
   });
   test('wrong audience or expired: 401', async () => {
-    const bad = await token({ ...good('media@example.org'), aud: ['other'] });
-    const old = await token({ ...good('media@example.org'), exp: 1 });
+    const bad = await token({ ...good('m@x.org'), aud: ['other'] });
+    const old = await token({ ...good('m@x.org'), exp: 1 });
     for (const t of [bad, old]) {
-      const g = await authorise(new Request('https://b/control', { headers: { 'Cf-Access-Jwt-Assertion': t } }), env({ 'media@example.org': 'admin' }));
-      expect('status' in g && g.status).toBe(401);
+      expect(await authorise(new Request('https://b/control', { headers: { 'Cf-Access-Jwt-Assertion': t } }), env(media))).toMatchObject({ status: 401 });
     }
   });
   test('fails closed: no ACCESS_AUD, no team list, or the team list is down', async () => {
-    expect(await authorise(await req('a@b.org'), { ACCESS_TEAM_DOMAIN: TEAM, TEAM_DB: db({ 'a@b.org': 'owner' }) })).toMatchObject({ status: 503 });
-    expect(await authorise(await req('a@b.org'), { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD })).toMatchObject({ status: 503 });
-    expect(await authorise(await req('a@b.org'), { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, TEAM_DB: db({}, true) })).toMatchObject({ status: 503 });
+    expect(await authorise(await req('m@x.org'), { ACCESS_TEAM_DOMAIN: TEAM, TEAM_DB: db(media) })).toMatchObject({ status: 503 });
+    expect(await authorise(await req('m@x.org'), { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD })).toMatchObject({ status: 503 });
+    expect(await authorise(await req('m@x.org'), { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, TEAM_DB: db(media, true) })).toMatchObject({ status: 503 });
   });
   test('DEV_AUTH=local is ignored once ACCESS_AUD is set', async () => {
-    const g = await authorise(await req(), env({}, { DEV_AUTH: 'local' }));
-    expect('status' in g && g.status).toBe(401);
+    expect(await authorise(await req(), env(media, { DEV_AUTH: 'local' }))).toMatchObject({ status: 401 });
   });
 });
