@@ -118,6 +118,20 @@ const LIST: Template[] = [
     sources: ['bible'],
   },
   {
+    key: 'scripture.freeshow', nums: [228], name: 'Scripture from FreeShow – Lower Third', category: 2, component: 'scripture', preset: 'freeshow', slot: 'lower',
+    fields: [
+      { key: 'reference', label: 'Reference (from FreeShow)', type: 'text', max: 80 },
+      { key: 'translation', label: 'Translation', type: 'text', max: 20 },
+      { key: 'text', label: 'Verse text (from FreeShow)', type: 'textarea', rows: 5, max: 4000 },
+      { key: 'page', label: 'Page', type: 'number', min: 0 },
+    ],
+    defaults: { reference: '', translation: '', text: '', page: 0 },
+    defaultTargets: { obs: true, freeshow: false, stage: false },
+    sampleData: { reference: 'John 3:16', translation: 'KJV', text: 'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.', page: 0 },
+    step: (d) => ({ field: 'page', max: pages(d.text, 160).length - 1 }),
+    sources: ['bible'],
+  },
+  {
     key: 'title.sermon', nums: [31], name: 'Sermon Title', category: 3, component: 'title', preset: 'sermon', slot: 'lower',
     fields: [
       { key: 'kicker', label: 'Small heading', type: 'text', max: 40 },

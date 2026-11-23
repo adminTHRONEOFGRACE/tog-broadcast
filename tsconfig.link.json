@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"], "lib": ["ES2022", "DOM"] },
+  "include": ["apps/link", "packages/core/freeshow.ts", "packages/core/state.ts", "packages/core/protocol.ts"]
+}

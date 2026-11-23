@@ -34,6 +34,7 @@ export function initialState(): State {
       website: 'rccgthroneofgracehessleuk.org',
       liveManual: false,
     },
+    link: { follow: true, ndiShow: false, ndiSource: 'FreeShow NDI' },
   };
 }
 
@@ -66,7 +67,7 @@ function setAt(root: any, path: string[], value: unknown, create = false): boole
   return true;
 }
 
-const ALLOWED_ROOTS = new Set(['outputs', 'items', 'timer', 'settings']);
+const ALLOWED_ROOTS = new Set(['outputs', 'items', 'timer', 'settings', 'link']);
 
 /** Applies one op in place. Returns true if it changed anything. The result doesn't depend on the order ops arrive in:
  *  - an equal or newer write to the same field or a parent wins;

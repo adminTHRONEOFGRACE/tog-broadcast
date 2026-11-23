@@ -32,6 +32,12 @@ const SETTINGS_FIELDS: Record<string, (v: unknown) => unknown> = {
   liveManual: (v) => (typeof v === 'boolean' ? v : undefined),
 };
 
+const LINK_FIELDS: Record<string, (v: unknown) => unknown> = {
+  follow: (v) => (typeof v === 'boolean' ? v : undefined),
+  ndiShow: (v) => (typeof v === 'boolean' ? v : undefined),
+  ndiSource: (v) => (typeof v === 'string' && v.trim().length > 0 ? v.trim().slice(0, 80) : undefined),
+};
+
 function cleanTargets(v: unknown): Record<OutputId, boolean> | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const o = v as Record<string, unknown>;
@@ -80,6 +86,10 @@ export function checkWrite(path: unknown, value: unknown, items: Record<string, 
   }
   if (root === 'timer' && a && path.length === 2 && TIMER_FIELDS[a]) {
     const v = TIMER_FIELDS[a](value);
+    return v === undefined ? undefined : { path, value: v };
+  }
+  if (root === 'link' && a && path.length === 2 && LINK_FIELDS[a]) {
+    const v = LINK_FIELDS[a](value);
     return v === undefined ? undefined : { path, value: v };
   }
   if (root === 'settings' && a && path.length === 2 && SETTINGS_FIELDS[a]) {

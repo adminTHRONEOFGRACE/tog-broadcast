@@ -3,7 +3,8 @@ import { render as mount } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import './control.css';
 import { Sync, type Status } from '../core/client';
-import type { LogEntry, Presence } from '../core/protocol';
+import type { LinkStatus, LogEntry, Presence } from '../core/protocol';
+import { FREESHOW_ITEM } from '../core/room';
 import { isItem, makeItem, type Doc } from '../core/state';
 import { CATEGORIES, TEMPLATE_LIST, TEMPLATES, type Field } from '../core/templates';
 import { fmt, timerView } from '../core/timer';
@@ -83,6 +84,86 @@ function TimerPanel({ doc, sync, now }: { doc: Doc; sync: Sync; now: number }) {
   );
 }
 
+
+type LinkState = (LinkStatus & { connected: boolean; at: number }) | null;
+const FS_TEXT: Record<string, string> = { ok: 'reading', unreachable: 'not answering', unauthorised: 'wrong API password', 'not-understood': 'answer not understood' };
+const OBS_TEXT: Record<string, string> = { ok: 'connected', off: 'not used', unreachable: 'not answering', unauthorised: 'wrong password', 'source-missing': 'source not found' };
+
+/** FreeShow link: Scripture from FreeShow into our lower third, and FreeShow's NDI picture in OBS on/off. */
+function FreeShowPanel({ doc, sync, st, select }: { doc: Doc; sync: Sync; st: LinkState; select: () => void }) {
+  const link = doc.state.link ?? { follow: true, ndiShow: false, ndiSource: 'FreeShow NDI' };
+  const it = doc.state.items[FREESHOW_ITEM];
+  const set = (k: string, v: unknown) => sync.send({ t: 'patch', ops: [{ path: ['link', k], value: v, hlc: '' }] });
+  const up = !!st?.connected;
+  const d = (isItem(it) ? it.data : {}) as Record<string, unknown>;
+  return (
+    <section class="timer" aria-label="FreeShow link">
+      <h2>FreeShow Scripture</h2>
+      <p class="fsstat" role="status">
+        <span class={'dot ' + (up ? 'ok' : 'bad')} />Link {up ? 'connected' : 'not connected'}
+        {up && st && <> · FreeShow {FS_TEXT[st.freeshow] || st.freeshow} · OBS {OBS_TEXT[st.obs] || st.obs}</>}
+      </p>
+      {up && st?.detail && st.freeshow !== 'ok' && <p class="note">{st.detail}. Nothing from FreeShow goes on air until this is fixed.</p>}
+      {isItem(it) && d.reference ? (
+        <p style="margin:8px 0"><b>{String(d.reference)}</b>{d.translation ? ' · ' + String(d.translation) : ''} <span class={'state ' + it.state}>{it.state === 'on' ? 'On screen' : 'Not showing'}</span></p>
+      ) : <p class="empty" style="padding:6px 0">No Scripture from FreeShow yet.</p>}
+      <div class="row">
+        <button class="chip" aria-pressed={link.follow} onClick={() => set('follow', !link.follow)} title="When on, the lower third shows whenever FreeShow shows Scripture, and goes off when FreeShow moves on">Follow FreeShow</button>
+        {isItem(it) && (it.state === 'on'
+          ? <button class="btn hide" onClick={() => sync.send({ t: 'hide', itemId: FREESHOW_ITEM })}>Hide</button>
+          : <button class="btn show" style="min-width:0" disabled={!d.reference} onClick={() => sync.send({ t: 'take', itemId: FREESHOW_ITEM })}>Show</button>)}
+      </div>
+      {isItem(it) && (
+        <div class="row" style="margin-top:8px">
+          <button class="btn" onClick={() => sync.send({ t: 'step', itemId: FREESHOW_ITEM, dir: -1 })}>◀ Prev</button>
+          <button class="btn" onClick={() => sync.send({ t: 'step', itemId: FREESHOW_ITEM, dir: 1 })}>Next ▶</button>
+          <button class="btn ghost sm" onClick={select}>Edit / screens</button>
+        </div>
+      )}
+      <div class="row" style="margin-top:12px">
+        <button class="chip" aria-pressed={link.ndiShow} disabled={!up || st?.obs === 'off'} onClick={() => set('ndiShow', !link.ndiShow)}
+          title="Switches FreeShow's own NDI picture in OBS on or off">FreeShow NDI picture in OBS: {link.ndiShow ? 'Shown' : 'Hidden'}</button>
+      </div>
+      <label class="field" style="margin:10px 0 0"><span>OBS source name for FreeShow NDI</span>
+        <input value={link.ndiSource} maxLength={80} onChange={(e) => set('ndiSource', e.currentTarget.value)} /></label>
+    </section>
+  );
+}
+
+function LinkToken() {
+  const [exists, setExists] = useState<boolean | null>(null);
+  const [fresh, setFresh] = useState('');
+  useEffect(() => { fetch('/api/admin/link-token').then((r) => (r.ok ? r.json() : null)).then((j: any) => j && setExists(j.exists)).catch(() => {}); }, []);
+  const make = async () => {
+    if (exists && !confirm('Make a new token? The FreeShow link program stops until it is given the new one.')) return;
+    const r = await fetch('/api/admin/link-token', { method: 'POST' });
+    if (r.ok) { setFresh(((await r.json()) as { token: string }).token); setExists(true); }
+  };
+  const revoke = async () => {
+    if (!confirm('Disconnect the FreeShow link program? Its token stops working straight away.')) return;
+    const r = await fetch('/api/admin/link-token', { method: 'DELETE' });
+    if (r.ok) { setExists(false); setFresh(''); }
+  };
+  return (
+    <>
+      <h3>FreeShow link</h3>
+      <p class="note">The FreeShow link program runs on the FreeShow computer. It needs this token once (see the FreeShow link guide).
+        The token is shown only when it is made. Keep it private; if it leaks, make a new one.</p>
+      {fresh && (
+        <div class="linkrow" style="grid-template-columns:90px 1fr auto">
+          <b>Token</b><input readOnly value={fresh} onFocus={(e) => e.currentTarget.select()} aria-label="New link token" />
+          <button class="btn sm" onClick={() => navigator.clipboard?.writeText(fresh)}>Copy</button>
+        </div>
+      )}
+      <div class="row">
+        <button class="btn" onClick={make}>{exists ? 'New token' : 'Make a token'}</button>
+        {exists && <button class="btn ghost" onClick={revoke}>Disconnect the link</button>}
+        <small>{exists === null ? '' : exists ? 'A token exists.' : 'No token yet.'}</small>
+      </div>
+    </>
+  );
+}
+
 function Settings({ doc, sync, links, setLinks, log, close }: { doc: Doc; sync: Sync; links: Links | null; setLinks: (l: Links) => void; log: LogEntry[]; close: () => void }) {
   const s = doc.state.settings;
   const set = (k: string, v: unknown) => sync.send({ t: 'patch', ops: [{ path: ['settings', k], value: v, hlc: '' }] });
@@ -133,6 +214,8 @@ function Settings({ doc, sync, links, setLinks, log, close }: { doc: Doc; sync: 
         })}
       </div>
 
+      <LinkToken />
+
       <h3>Activity</h3>
       <ul class="log">{log.length ? log.slice(0, 60).map((e) => <li><time>{new Date(e.at).toLocaleTimeString('en-GB', { timeZone: 'Europe/London' })}</time>{e.who} {e.what}</li>) : <li>Nothing yet.</li>}</ul>
     </div>
@@ -144,6 +227,7 @@ function App() {
   const [status, setStatus] = useState<Status>('connecting');
   const [presence, setPresence] = useState<Presence>({ displays: {}, controls: [] });
   const [log, setLog] = useState<LogEntry[]>([]);
+  const [linkSt, setLinkSt] = useState<LinkState>(null);
   const [links, setLinks] = useState<Links | null>(null);
   const [me, setMe] = useState('');
   const [sel, setSel] = useState<string | null>(null);
@@ -156,7 +240,7 @@ function App() {
   const [sync] = useState(
     () => new Sync({
       role: 'control', onChange: (d) => setDoc({ ...d }), onStatus: setStatus, onPresence: setPresence,
-      onLog: (e) => setLog((l) => [e, ...l].slice(0, 200)), onError: (m) => setToast(m),
+      onLog: (e) => setLog((l) => [e, ...l].slice(0, 200)), onError: (m) => setToast(m), onLinkStatus: setLinkSt,
     }),
   );
 
@@ -218,7 +302,8 @@ function App() {
 
   const screens = Object.values(presence.displays).reduce((a, b) => a + (b ?? 0), 0);
   const q = find.trim().toLowerCase();
-  const gallery = TEMPLATE_LIST.filter((t) => !q || t.name.toLowerCase().includes(q) || t.nums.some((n) => String(n) === q));
+  // #228 is filled by the FreeShow link and run from its own panel, so it isn't offered here.
+  const gallery = TEMPLATE_LIST.filter((t) => t.key !== 'scripture.freeshow').filter((t) => !q || t.name.toLowerCase().includes(q) || t.nums.some((n) => String(n) === q));
   const cats = [...new Set(gallery.map((t) => t.category))].sort((a, b) => a - b);
 
   if (!doc) return null;
@@ -283,6 +368,7 @@ function App() {
         </main>
 
         <aside class="col" aria-label="Running list">
+          <FreeShowPanel doc={doc} sync={sync} st={linkSt} select={() => setSel(FREESHOW_ITEM)} />
           <TimerPanel doc={doc} sync={sync} now={now} />
           <h2>Items</h2>
           {items.length === 0 && <p class="empty">No items yet.</p>}

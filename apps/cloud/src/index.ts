@@ -96,6 +96,16 @@ export default {
           return json({ links: await room(env).rotate(body.output as OutputId) });
         }
         if (p === '/api/admin/activity' && req.method === 'GET') return json({ log: await room(env).activity() });
+        // FreeShow link token: shown once on creation; only a hash is stored.
+        if (p === '/api/admin/link-token') {
+          if (req.method === 'GET') return json({ exists: await room(env).linkTokenExists() });
+          if (req.method === 'POST') return json({ token: await room(env).newLinkToken() });
+          if (req.method === 'DELETE') {
+            if (!sameOrigin(req, url)) return json({ error: 'Forbidden' }, 403);
+            await room(env).revokeLinkToken();
+            return json({ ok: true });
+          }
+        }
         return json({ error: 'Not found' }, 404);
       }
       return page(env, req, 'control.html', CSP_CONTROL);

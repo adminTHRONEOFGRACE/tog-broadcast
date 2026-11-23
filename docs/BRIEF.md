@@ -132,6 +132,15 @@ The build can't start until these are done (they need the owner's accounts):
 - OBS and FreeShow: **sometimes on different computers, sometimes the same one, usually on the same network.** Both use their own link, so either works; the Hub (Phase 3) must be reachable by LAN address and `tog-hub.local`.
 - Grace period for #227: **2 minutes** by default (changeable on the control page).
 
+## 8b. FreeShow link (owner, 23 Nov 2026)
+
+- Scripture shown in FreeShow is read through FreeShow's API and shown in our lower third (#228 Scripture from FreeShow), OBS by default.
+- Copyright: the owner confirms all translations used may be streamed.
+- Must be fail safe; Next/Prev for long passages; Show/Hide; Follow mode.
+- Both ways, switchable: our lower third AND FreeShow's own NDI picture in OBS (shown/hidden from the control page via OBS WebSocket).
+- Program runs on the FreeShow computer; must work on any system (Windows, Mac Apple/Intel, Linux, or Node 22+).
+- Guide: `docs/FREESHOW-LINK.md`.
+
 ## 9. Still open
 
 1. Postcode on broadcast graphics: crop it or keep it? (§4) The broadcast logo currently uses the 3D logo, which has no postcode.

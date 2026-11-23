@@ -85,3 +85,5 @@ dialog::backdrop{background:#000a}
 .log{list-style:none;margin:0;padding:0;font-size:14px}.log li{padding:6px 0;border-bottom:1px solid var(--line)}.log time{color:var(--muted);margin-right:8px}
 .note{background:var(--card);border-left:4px solid var(--gold);padding:10px 14px;border-radius:8px;color:var(--muted);font-size:14px}
 @media (max-width:1180px){.main{grid-template-columns:1fr}.col{border-right:0;border-bottom:1px solid var(--line)}.pv .frame{width:320px;height:180px}}
+.fsstat{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px;font-weight:600;font-size:14px}
+.fsstat .dot{width:10px;height:10px;border-radius:50%;background:#888}.fsstat .dot.ok{background:#3ddc84}.fsstat .dot.bad{background:var(--red)}

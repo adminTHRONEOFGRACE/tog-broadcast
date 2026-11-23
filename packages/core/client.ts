@@ -2,7 +2,7 @@
 // Connects to the server that delivered the page (cloud or Hub), so links never change.
 // Displays keep the last state in localStorage and keep showing it through any network problem.
 import { applyOps, newDoc, type Doc } from './state';
-import type { ClientMsg, Presence, ServerMsg, LogEntry } from './protocol';
+import type { ClientMsg, LinkStatus, Presence, ServerMsg, LogEntry } from './protocol';
 import type { OutputId } from './types';
 
 export type Status = 'connecting' | 'online' | 'offline';
@@ -16,6 +16,7 @@ export interface SyncOptions {
   onStatus?: (s: Status) => void;
   onPresence?: (p: Presence) => void;
   onLog?: (e: LogEntry) => void;
+  onLinkStatus?: (s: (LinkStatus & { connected: boolean; at: number }) | null) => void;
   onError?: (message: string) => void;
 }
 
@@ -127,6 +128,9 @@ export class Sync {
         break;
       case 'log':
         this.o.onLog?.(m.entry);
+        break;
+      case 'linkstatus':
+        this.o.onLinkStatus?.(m.status);
         break;
       case 'error':
         this.o.onError?.(m.message);

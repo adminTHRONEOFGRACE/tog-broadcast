@@ -231,7 +231,8 @@ export function render(it: Item, c: Ctx) {
   const d = it.data as D;
   switch (it.template) {
     case 'lyrics.ltWorship': return <LyricsLower d={d} />;
-    case 'scripture.lt': return <ScriptureLower d={d} />;
+    case 'scripture.lt':
+    case 'scripture.freeshow': return <ScriptureLower d={d} />;
     case 'scripture.full': return <ScriptureFull d={d} />;
     case 'title.sermon': return <SermonTitle d={d} />;
     case 'lowerThird.preacher':

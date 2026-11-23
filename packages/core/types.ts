@@ -71,12 +71,23 @@ export interface Settings {
   liveManual: boolean;
 }
 
+/** FreeShow link: what the control page asks of the link program on the FreeShow computer. */
+export interface LinkSettings {
+  /** show FreeShow's Scripture in our lower third automatically, and hide it when FreeShow moves on */
+  follow: boolean;
+  /** FreeShow's NDI picture in OBS: shown or hidden (the link program switches the OBS source) */
+  ndiShow: boolean;
+  /** the OBS source that carries FreeShow's NDI output */
+  ndiSource: string;
+}
+
 export interface State {
   v: 1;
   outputs: Record<OutputId, OutputConfig>;
   items: Record<string, Item>;
   timer: TimerState;
   settings: Settings;
+  link: LinkSettings;
 }
 
 export interface Op {
