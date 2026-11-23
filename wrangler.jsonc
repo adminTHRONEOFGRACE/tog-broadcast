@@ -20,6 +20,9 @@
   "durable_objects": {
     "bindings": [{ "name": "ROOM", "class_name": "OverlayRoom" }]
   },
+  // tog-website's database, read only (SELECT on users): the Studio team list decides who may use /control.
+  // This Worker never runs migrations or writes to it.
+  "d1_databases": [{ "binding": "TEAM_DB", "database_name": "tog-site", "database_id": "3cb56d8b-3efd-47f7-9b11-12e7dd007e70" }],
   // SQLite-backed Durable Objects are available on the Workers Free plan.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OverlayRoom"] }],
   "vars": {

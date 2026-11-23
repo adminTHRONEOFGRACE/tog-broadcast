@@ -25,12 +25,17 @@ it stays locked until step 2.
 3. Add two public hostnames on `broadcast.rccgthroneofgracehessleuk.org`:
    - path `control`
    - path `api/admin`
-4. Policy: attach the **same policy the Studio uses** (Owner + Media team). Don't make a new list of people.
+4. Policy: choose the existing **"Studio: anyone can sign in (Studio team list …)"** policy. Don't make a new list of people.
+   That policy lets anyone with an email code sign in, exactly as for the Studio. The Worker then checks the
+   **Studio team list** (read only, tog-site database) and only lets in people whose Studio role can go live
+   (Owner, Developer, Administrator, Editor, Author, Contributor). Members (view only), Pastoral and strangers get "can't run broadcast graphics".
+   To give someone access, add them in the Studio under Team & access, as for "Go live".
 5. Save, then open the application and copy its **Application Audience (AUD) Tag**.
 6. **Workers & Pages** → **tog-broadcast** → **Settings** → **Variables and secrets** → add a **Text** variable
    `ACCESS_AUD` = the AUD tag. Save and deploy. (`keep_vars` keeps it on later deploys.)
 
-Check: open `/control` in a private window. Access asks you to sign in; after signing in, the control page opens and says "Online".
+Check: open `/control` in a private window. Access asks you to sign in; after signing in with a Studio account, the control page opens and says "Online".
+Sign in with an address that isn't on the Studio team: you should get "can't run broadcast graphics".
 
 Don't put `/o/` or `/ws` behind Access: OBS and FreeShow can't sign in. Their links carry their own keys instead.
 

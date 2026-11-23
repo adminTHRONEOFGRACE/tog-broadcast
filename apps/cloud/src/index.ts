@@ -3,7 +3,7 @@
 //   /control         control page (Cloudflare Access sign-in)
 //   /ws              live connection (displays with their key; controls signed in)
 //   /api/admin/*     display links and activity (signed in)
-import { verifyAccess, type AccessEnv } from './access';
+import { authorise, type AccessEnv } from './access';
 import { OUTPUTS, type OutputId } from '../../../packages/core/types';
 import type { OverlayRoom } from './room';
 
@@ -50,10 +50,8 @@ async function page(env: Env, req: Request, file: string, csp: string) {
 const json = (v: unknown, status = 200) =>
   new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY } });
 
-const notSignedIn = (env: Env) =>
-  !env.ACCESS_AUD && env.DEV_AUTH !== 'local'
-    ? new Response('The control page is not switched on yet: the Access application has not been set up (ACCESS_AUD).', { status: 503, headers: SECURITY })
-    : new Response('Please sign in.', { status: 401, headers: SECURITY });
+const refuse = (g: { status: number; message: string }) =>
+  new Response(g.message, { status: g.status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...SECURITY } });
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -77,17 +75,18 @@ export default {
       if (role === 'control') {
         // Browsers send Origin on WebSocket upgrades: refuse other sites (cross-site WebSocket hijacking).
         if (!sameOrigin(req, url)) return new Response('Forbidden', { status: 403 });
-        const who = await verifyAccess(req, env);
-        if (!who) return notSignedIn(env);
-        fwd.headers.set('X-Who', who.email);
+        const g = await authorise(req, env);
+        if (!('who' in g)) return refuse(g);
+        fwd.headers.set('X-Who', g.who.email);
       } else fwd.headers.delete('X-Who');
       return room(env).fetch(fwd);
     }
 
     // ---- control page and admin API: signed in only
     if (p === '/control' || p.startsWith('/control/') || p.startsWith('/api/admin/')) {
-      const who = await verifyAccess(req, env);
-      if (!who) return notSignedIn(env);
+      const g = await authorise(req, env);
+      if (!('who' in g)) return refuse(g);
+      const who = g.who;
       if (p.startsWith('/api/admin/')) {
         if (req.method === 'POST' && !sameOrigin(req, url)) return json({ error: 'Forbidden' }, 403);
         if (p === '/api/admin/links' && req.method === 'GET') return json({ links: await room(env).getLinks(), who: who.email });

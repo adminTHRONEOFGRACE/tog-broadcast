@@ -2,6 +2,8 @@
 // the Worker checks the token again (signature, audience, issuer, expiry), as tog-website does.
 
 export interface AccessEnv {
+  /** tog-website's database (tog-site), read only: the Studio team list decides who may control. */
+  TEAM_DB?: D1Database;
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
   /** "local" only for `wrangler dev` on localhost: skips sign-in. Never set in production. */
@@ -60,4 +62,26 @@ export async function verifyAccess(req: Request, env: AccessEnv): Promise<Who | 
   } catch {
     return null;
   }
+}
+
+/** Studio roles that may go live (tog-website src/roles.js, capability live.manage). */
+export const CONTROL_ROLES = ['owner', 'developer', 'admin', 'editor', 'author', 'contributor'];
+
+export type Gate = { who: Who } | { status: 401 | 403 | 503; message: string };
+
+/** Signed in AND on the Studio team with a role that can go live. The Access policy alone lets anyone sign in
+ *  (the Studio checks its own list), so this check is what keeps strangers out. Read-only; fails closed. */
+export async function authorise(req: Request, env: AccessEnv): Promise<Gate> {
+  if (env.DEV_AUTH === 'local' && !env.ACCESS_AUD) return { who: { email: 'dev@localhost' } };
+  if (!env.ACCESS_AUD || !env.TEAM_DB) return { status: 503, message: 'The control page is not switched on yet (sign-in or team list not connected).' };
+  const who = await verifyAccess(req, env);
+  if (!who) return { status: 401, message: 'Please sign in.' };
+  try {
+    const u = await env.TEAM_DB.prepare('SELECT COALESCE(studio_role, role) AS r FROM users WHERE lower(email) = ? AND active = 1')
+      .bind(who.email).first<{ r: string }>();
+    if (u && CONTROL_ROLES.includes(u.r)) return { who };
+  } catch {
+    return { status: 503, message: 'The team list could not be checked. Try again in a moment.' };
+  }
+  return { status: 403, message: `Signed in as ${who.email}, but this address can't run broadcast graphics. Ask a Studio administrator to give you a role that can go live.` };
 }
