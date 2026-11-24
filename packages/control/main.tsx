@@ -72,6 +72,8 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
   const drag = useRef<{ x0: number; y0: number; from: Pos; k: number; last: number } | null>(null);
   const cur: Pos = live ?? { ...POS0, ...(it.pos?.[screen] ?? {}) };
   const moved = OUTPUTS.some((o) => !samePos(it.pos?.[o], POS0));
+  // Open or closed stays as the operator left it (on this device), so it can be tucked away after moving.
+  const [open, setOpen] = useLocal<boolean>('tog-bos-move-open', true);
 
   const save = (p: Pos | null) => {
     const next: Partial<Record<OutputId, Pos>> = { ...(it.pos ?? {}) };
@@ -101,8 +103,12 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
   };
 
   return (
-    <details class="pos" open={moved}>
-      <summary>Move and resize on screen{moved ? ' · moved' : ''}</summary>
+    <section class={'pos' + (open ? ' open' : '')} aria-label="Move and resize on screen">
+      <button type="button" class="poshead" aria-expanded={open} aria-controls={'pos-' + it.id} onClick={() => setOpen(!open)}>
+        <span>Move and resize on screen{moved ? <em> · moved</em> : ''}</span>
+        <span class="postog">{open ? 'Hide' : 'Show'}<i aria-hidden="true">{open ? '▴' : '▾'}</i></span>
+      </button>
+      {open && <div id={'pos-' + it.id}>
       <div class="row pos-screens" role="group" aria-label="Which screen to position on">
         {OUTPUTS.map((o) => <button class={'btn sm' + (o === screen ? ' show' : '')} aria-pressed={o === screen} onClick={() => setScreen(o)}>{OUTPUT_LABEL[o]}</button>)}
         <label class="row" style="gap:8px;margin-left:auto"><input type="checkbox" checked={all} onChange={(e) => setAll(e.currentTarget.checked)} style="width:22px;height:22px" />Same on every screen</label>
@@ -123,7 +129,8 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
         <small class="muted">x {cur.x} · y {cur.y}</small>
         <button class="btn sm ghost" disabled={!moved} onClick={() => save(null)}>Reset{all ? '' : ' ' + OUTPUT_LABEL[screen]}</button>
       </div>
-    </details>
+      </div>}
+    </section>
   );
 }
 
