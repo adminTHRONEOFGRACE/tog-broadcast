@@ -261,7 +261,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
 /* Move and resize (Editor) */
 .pos{margin:4px 0 16px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
-.pos summary{cursor:pointer;font-weight:800;min-height:32px;display:flex;align-items:center}
+.poshead{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:4px 2px;background:none;border:0;color:inherit;font:800 15px var(--body);text-align:left;cursor:pointer}
+.poshead em{font-style:normal;color:var(--gold2)}
+.poshead:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
+.postog{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--card2);font:700 13px var(--body);white-space:nowrap}
+.postog i{font-style:normal;font-size:14px;line-height:1}
 .pos-screens{flex-wrap:wrap;gap:8px;margin:10px 0}
 .pospad{position:relative;aspect-ratio:16/9;width:100%;border-radius:10px;overflow:hidden;background:repeating-conic-gradient(#0d1f18 0 25%,#13291f 0 50%) 0 0/24px 24px;border:1px solid var(--line2);cursor:grab;touch-action:none}
 .pospad:active{cursor:grabbing}
