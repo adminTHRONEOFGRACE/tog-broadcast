@@ -1,7 +1,7 @@
 // Checks every change a control page sends before the room accepts it. Shared by the cloud room and the Hub.
 import { isItem } from './state';
 import { cleanData, TEMPLATES } from './templates';
-import { OUTPUTS, type Item, type OutputId } from './types';
+import { OUTPUTS, POS_LIMITS, type Item, type OutputId, type Pos } from './types';
 
 const isOut = (v: unknown): v is OutputId => OUTPUTS.includes(v as OutputId);
 const ID = /^[A-Za-z0-9_-]{6,40}$/;
@@ -44,6 +44,23 @@ function cleanTargets(v: unknown): Record<OutputId, boolean> | undefined {
   return { obs: !!o.obs, freeshow: !!o.freeshow, stage: !!o.stage };
 }
 
+/** A hand-set position for each screen. Numbers only, kept inside the stage; a screen left out keeps the template's place. */
+export function cleanPos(v: unknown): Partial<Record<OutputId, Pos>> | undefined {
+  if (v === null) return {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const out: Partial<Record<OutputId, Pos>> = {};
+  for (const o of OUTPUTS) {
+    const p = (v as Record<string, unknown>)[o];
+    if (p === undefined || p === null) continue;
+    if (typeof p !== 'object') return undefined;
+    const { x, y, s } = p as Record<string, unknown>;
+    if (typeof x !== 'number' || typeof y !== 'number' || typeof s !== 'number' || ![x, y, s].every(Number.isFinite)) return undefined;
+    const lim = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
+    out[o] = { x: Math.round(lim(x, -POS_LIMITS.x, POS_LIMITS.x)), y: Math.round(lim(y, -POS_LIMITS.y, POS_LIMITS.y)), s: Math.round(lim(s, POS_LIMITS.sMin, POS_LIMITS.sMax) * 100) / 100 };
+  }
+  return out;
+}
+
 export function cleanItem(v: unknown, by: string): Item | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const o = v as Record<string, unknown>;
@@ -78,6 +95,7 @@ export function checkWrite(path: unknown, value: unknown, items: Record<string, 
     }
     if (b === 'targets' && path.length === 4 && isOut(c) && typeof value === 'boolean') return { path, value };
     if (b === 'order' && path.length === 3 && typeof value === 'number') return { path, value };
+    if (b === 'pos' && path.length === 3) { const p = cleanPos(value); return p ? { path, value: p } : undefined; }
     if (b === 'state' && path.length === 3 && value === 'cued') return { path, value };
     return undefined;
   }

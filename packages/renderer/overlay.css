@@ -141,3 +141,6 @@ body{font-family:var(--body);color:var(--ink);-webkit-font-smoothing:antialiased
 .guide{position:absolute;inset:5%;border:2px dashed rgba(0,255,200,.7);pointer-events:none}
 .fps{position:absolute;right:10px;top:10px;font:600 22px monospace;background:#000c;color:#0f8;padding:4px 10px;border-radius:6px}
 .status{position:absolute;left:10px;bottom:10px;font:600 20px var(--body);background:#000a;color:#fff;padding:4px 12px;border-radius:6px}
+
+/* hand-set position from the control page (transform only, so Lite mode is kept) */
+.it{transition:transform .12s ease-out}

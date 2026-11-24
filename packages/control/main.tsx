@@ -8,7 +8,7 @@ import { FREESHOW_ITEM } from '../core/room';
 import { isItem, makeItem, type Doc } from '../core/state';
 import { CATEGORIES, TEMPLATE_LIST, TEMPLATES, type Field } from '../core/templates';
 import { fmt, timerView } from '../core/timer';
-import { OUTPUT_LABEL, OUTPUTS, type Item, type OutputId } from '../core/types';
+import { OUTPUT_LABEL, OUTPUTS, POS_LIMITS, type Item, type OutputId, type Pos } from '../core/types';
 import { visibleOn } from '../core/state';
 import { Boot, Dock, Guide, Icon, Palette, palBuffer, prefersCalm, useLocal, Wallpaper, Win, type Cmd, type DockItem, type WinId, type WinState } from './os';
 
@@ -51,6 +51,79 @@ function Targets({ it, sync, small }: { it: Item; sync: Sync; small?: boolean })
         </button>
       ))}
     </div>
+  );
+}
+
+const POS0: Pos = { x: 0, y: 0, s: 1 };
+const samePos = (a?: Pos, b?: Pos) => (a?.x ?? 0) === (b?.x ?? 0) && (a?.y ?? 0) === (b?.y ?? 0) && (a?.s ?? 1) === (b?.s ?? 1);
+const clampPos = (p: Pos): Pos => ({
+  x: Math.round(Math.min(POS_LIMITS.x, Math.max(-POS_LIMITS.x, p.x))),
+  y: Math.round(Math.min(POS_LIMITS.y, Math.max(-POS_LIMITS.y, p.y))),
+  s: Math.round(Math.min(POS_LIMITS.sMax, Math.max(POS_LIMITS.sMin, p.s)) * 100) / 100,
+});
+
+/** Move and resize: drag the graphic on a live picture of the screen. Saved per screen; "Same on every screen" moves all three. */
+function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links | null }) {
+  const firstOn = OUTPUTS.find((o) => it.targets[o]) || 'obs';
+  const [screen, setScreen] = useState<OutputId>(firstOn);
+  const [all, setAll] = useState(() => OUTPUTS.every((o) => samePos(it.pos?.[o], it.pos?.[firstOn])));
+  const [live, setLive] = useState<Pos | null>(null); // while dragging, before the server echoes back
+  const pad = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x0: number; y0: number; from: Pos; k: number; last: number } | null>(null);
+  const cur: Pos = live ?? { ...POS0, ...(it.pos?.[screen] ?? {}) };
+  const moved = OUTPUTS.some((o) => !samePos(it.pos?.[o], POS0));
+
+  const save = (p: Pos | null) => {
+    const next: Partial<Record<OutputId, Pos>> = { ...(it.pos ?? {}) };
+    for (const o of all ? OUTPUTS : [screen]) { if (p && !samePos(p, POS0)) next[o] = clampPos(p); else delete next[o]; }
+    sync.send({ t: 'patch', ops: [{ path: ['items', it.id, 'pos'], value: next, hlc: '' }] });
+  };
+  const down = (e: PointerEvent) => {
+    if (!pad.current) return;
+    pad.current.setPointerCapture(e.pointerId);
+    drag.current = { x0: e.clientX, y0: e.clientY, from: cur, k: 1920 / pad.current.clientWidth, last: 0 };
+  };
+  const move = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const p = clampPos({ x: d.from.x + (e.clientX - d.x0) * d.k, y: d.from.y + (e.clientY - d.y0) * d.k, s: d.from.s });
+    setLive(p);
+    if (e.timeStamp - d.last > 60) { d.last = e.timeStamp; save(p); } // the screens follow while you drag
+  };
+  const up = () => { if (drag.current && live) save(live); drag.current = null; setLive(null); };
+  const nudge = (dx: number, dy: number) => save(clampPos({ ...cur, x: cur.x + dx, y: cur.y + dy }));
+  const key = (e: KeyboardEvent) => {
+    const step = e.shiftKey ? 50 : 10;
+    const m: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (!m[e.key]) return;
+    e.preventDefault(); e.stopPropagation(); // arrows here move the graphic, not Prev/Next
+    nudge(...m[e.key]);
+  };
+
+  return (
+    <details class="pos" open={moved}>
+      <summary>Move and resize on screen{moved ? ' · moved' : ''}</summary>
+      <div class="row pos-screens" role="group" aria-label="Which screen to position on">
+        {OUTPUTS.map((o) => <button class={'btn sm' + (o === screen ? ' show' : '')} aria-pressed={o === screen} onClick={() => setScreen(o)}>{OUTPUT_LABEL[o]}</button>)}
+        <label class="row" style="gap:8px;margin-left:auto"><input type="checkbox" checked={all} onChange={(e) => setAll(e.currentTarget.checked)} style="width:22px;height:22px" />Same on every screen</label>
+      </div>
+      <div class="pospad" ref={pad} tabIndex={0} role="application" aria-label={`Drag to move it on ${OUTPUT_LABEL[screen]}. Arrow keys move 10 pixels, Shift and an arrow 50.`}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}>
+        {links ? <iframe src={`/o/${screen}?k=${links[screen]}`} title={OUTPUT_LABEL[screen] + ' picture'} tabIndex={-1} /> : <p class="empty">The screen picture appears once the links have loaded.</p>}
+        <span class="poshint">{it.state === 'on' ? 'Drag anywhere to move it' : 'Press SHOW to see it here, then drag to move it'}</span>
+      </div>
+      <div class="row pos-tools">
+        <button class="btn sm" onClick={() => nudge(-10, 0)} aria-label="Move left">←</button>
+        <button class="btn sm" onClick={() => nudge(0, -10)} aria-label="Move up">↑</button>
+        <button class="btn sm" onClick={() => nudge(0, 10)} aria-label="Move down">↓</button>
+        <button class="btn sm" onClick={() => nudge(10, 0)} aria-label="Move right">→</button>
+        <label class="possize">Size {Math.round(cur.s * 100)}%
+          <input type="range" min={POS_LIMITS.sMin * 100} max={POS_LIMITS.sMax * 100} step={5} value={Math.round(cur.s * 100)}
+            onInput={(e) => save(clampPos({ ...cur, s: Number(e.currentTarget.value) / 100 }))} aria-label="Size" /></label>
+        <small class="muted">x {cur.x} · y {cur.y}</small>
+        <button class="btn sm ghost" disabled={!moved} onClick={() => save(null)}>Reset{all ? '' : ' ' + OUTPUT_LABEL[screen]}</button>
+      </div>
+    </details>
   );
 }
 
@@ -457,6 +530,7 @@ function App() {
                   {tpl.step && <><button class="btn" onClick={() => step(-1)} title="Previous (←)">◀ Prev</button><button class="btn" onClick={() => step(1)} title="Next (→)">Next ▶</button></>}
                   <button class="btn" disabled={!dirty} onClick={() => saveData()}>{dirty ? 'Save changes' : 'Saved'}</button>
                 </div>
+                <PositionPanel key={it.id} it={it} sync={sync} links={links} />
                 <label class="row" style="margin-bottom:14px;gap:8px"><input type="checkbox" checked={liveTyping} onChange={(e) => setLiveTyping(e.currentTarget.checked)} style="width:22px;height:22px" />Update on air as I type</label>
                 {tpl.fields.map((f) => <FieldInput f={f} value={draft[f.key]} onInput={(v) => edit(f.key, v)} />)}
                 {it.template === 'bar.copyright' && !doc.state.settings.ccliLicence && <p class="note">Add the church's CCLI licence number in Settings so it shows on this bar.</p>}
