@@ -36,7 +36,7 @@ export const CATEGORIES: Record<number, string> = {
   1: 'Worship and praise', 2: 'Scripture and Bible study', 3: 'Sermon and preaching', 4: 'Speaker and minister names',
   5: 'Announcements', 6: 'Camera overlays', 7: 'Live broadcast graphics', 8: 'Countdowns and timers', 9: 'Offering and giving',
   10: 'Welcome and opening', 11: 'Testimony and special ministration', 12: 'Transitions', 13: 'Backgrounds', 14: 'Special broadcast overlays',
-  15: 'Stage display', 16: 'Branding', 17: 'Speaker and preacher timers',
+  15: 'Stage display', 16: 'Branding', 17: 'Speaker and preacher timers', 18: 'Announcement scrolls (lower third)',
 };
 
 const ALL = { obs: true, freeshow: true, stage: false };
@@ -73,6 +73,22 @@ const timerPreset = (num: number, key: string, name: string, view: string, extra
   fields: [{ key: 'label', label: 'Label on screen', type: 'text', max: 40 }],
   defaults: { label: '', view }, defaultTargets: STAGE, sampleData: { label: 'Sermon', view }, ...extra,
 });
+
+// ---- 18. Announcement scrolls (owner's request, 24 Nov 2026). #228 is taken by Scripture from FreeShow, so these are #229–238.
+// "Scroll" presets sit in a raised lower-third slab; "Ticker" presets run along the bottom edge. Both use the Ticker component.
+const tickerFields = (tag: string): Field[] => [
+  { key: 'label', label: 'Tag on the left', type: 'text', max: 30, placeholder: tag },
+  { key: 'items', label: 'Messages (one per line)', type: 'textarea', rows: 6, max: 3000, help: 'They scroll across one after another, then repeat.' },
+  { key: 'speed', label: 'Speed', type: 'select', options: [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']] },
+];
+const scrollPreset = (num: number, key: string, name: string, tag: string, sample: string, extra: Partial<Template> = {}): Template => ({
+  key: 'ticker.' + key, nums: [num], name, category: 18, component: 'ticker', preset: key, slot: 'ticker',
+  // Starts with one line that is always true, so Show never puts an empty bar on screen.
+  fields: tickerFields(tag), defaults: { label: tag, items: 'Welcome to RCCG Throne of Grace', speed: 'normal' }, defaultTargets: ALL,
+  sampleData: { label: tag, items: sample, speed: 'normal' }, ...extra,
+});
+/** Emergency notices: never pushed off screen by an ordinary graphic; only Hide or Clear removes them. */
+export const EMERGENCY = new Set(['ticker.emergency']);
 
 const LIST: Template[] = [
   {
@@ -230,6 +246,19 @@ const LIST: Template[] = [
   timerPreset(225, 'warn1', '1-Minute Warning Timer', 'warn1'),
   timerPreset(226, 'overtime', 'Overtime Warning Timer', 'overtime'),
   timerPreset(227, 'grace', 'Speaker Grace Period Timer', 'grace'),
+  scrollPreset(229, 'general', 'General Announcement Ticker', 'Announcements', 'Welcome to RCCG Throne of Grace\nWorkers’ meeting after service today\nPlease switch your phone to silent'),
+  scrollPreset(230, 'churchInfo', 'Church Information Scroll', 'Church info', 'Sunday Service · 10am\nBible Study · Tuesdays 7pm\nrccgthroneofgracehessleuk.org'),
+  scrollPreset(231, 'weekly', 'Weekly Announcement Scroll', 'This week', 'Tuesday · Bible Study · 7pm\nFriday · Prayer Meeting · 7pm\nSaturday · Choir rehearsal · 4pm'),
+  scrollPreset(232, 'daily', 'Daily Announcement Scroll', 'Today', 'Refreshments in the hall after service\nNew here? Please fill in a first-timer card'),
+  scrollPreset(233, 'important', 'Important Notice Ticker', 'Important', 'Car park: please do not block the side gate'),
+  scrollPreset(234, 'churchNews', 'Church News Ticker', 'Church news', 'Thanksgiving service next Sunday\nYouth conference registration is open'),
+  scrollPreset(235, 'congregational', 'Congregational Information Scroll', 'For you', 'Children’s church is in the back hall\nToilets are by the main entrance'),
+  scrollPreset(236, 'serviceUpdates', 'Service Updates Ticker', 'Service update', 'Next: Praise and worship\nThe Word follows at 11:00'),
+  scrollPreset(237, 'special', 'Special Notice Scroll', 'Special notice', 'Special guest minister this evening at 6pm'),
+  scrollPreset(238, 'emergency', 'Emergency Announcement Ticker', 'Emergency', 'Please remain seated and follow the ushers’ instructions', {
+    defaultTargets: { obs: true, freeshow: true, stage: true },
+    defaults: { label: 'Emergency', items: '', speed: 'slow' }, sampleData: { label: 'Emergency', items: 'Please remain seated and follow the ushers’ instructions', speed: 'slow' },
+  }),
 ];
 
 export const TEMPLATES: Record<string, Template> = Object.fromEntries(LIST.map((t) => [t.key, t]));

@@ -158,16 +158,22 @@ function Countdown({ d, c }: { d: D; c: Ctx }) {
   );
 }
 
-function Ticker({ d }: { d: D }) {
+// Scroll presets sit in a raised lower-third slab; the others run along the bottom edge (#191, #229–238).
+const SCROLLS = new Set(['churchInfo', 'weekly', 'daily', 'congregational', 'special']);
+const ukDay = (now: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(now));
+
+function Ticker({ d, preset = 'news', now = Date.now() }: { d: D; preset?: string; now?: number }) {
   const items = lines(d.items);
+  // Nothing to say: draw nothing rather than an empty bar (the emergency ticker starts empty on purpose).
+  if (!items.length) return null;
   const len = items.join(' ').length + items.length * 10;
   // Constant reading speed: duration grows with the text length.
   const pxPerSec = d.speed === 'slow' ? 90 : d.speed === 'fast' ? 200 : 140;
   const dur = Math.max(10, (len * 17) / pxPerSec);
   const run = items.map((t) => <span>{t}</span>);
   return (
-    <div class="ticker">
-      {d.label && <div class="tag">{s(d.label)}</div>}
+    <div class={'ticker tk-' + preset + (SCROLLS.has(preset) ? ' scroll' : '')}>
+      {d.label && <div class="tag">{preset === 'emergency' && <i class="dot" />}{s(d.label)}{preset === 'daily' && <small> · {ukDay(now)}</small>}</div>}
       <div class="track"><div class="tick-run" style={`animation-duration:${dur.toFixed(1)}s`}>{run}{run}</div></div>
     </div>
   );
@@ -245,6 +251,7 @@ export function render(it: Item, c: Ctx) {
     case 'ticker.news': return <Ticker d={d} />;
     default:
       if (it.template.startsWith('timer.')) return <Timer d={d} c={c} it={it} />;
+      if (it.template.startsWith('ticker.')) return <Ticker d={d} preset={it.template.slice(7)} now={c.now} />;
       return null;
   }
 }

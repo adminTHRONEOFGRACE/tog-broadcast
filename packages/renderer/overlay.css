@@ -102,6 +102,23 @@ body{font-family:var(--body);color:var(--ink);-webkit-font-smoothing:antialiased
 .tick-run{position:absolute;top:0;left:0;white-space:nowrap;font:600 30px/64px var(--body);animation:tick linear infinite;will-change:transform}
 .tick-run span{padding-right:90px}.tick-run span::before{content:"✦";color:var(--gold2);margin-right:28px}
 @keyframes tick{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
+/* announcement scrolls (#229–238) */
+.ticker .tag small{font-size:.8em;letter-spacing:.06em}
+.ticker.scroll{overflow:visible;left:60px;right:60px;bottom:22px;height:72px;border:2px solid var(--gold);border-radius:18px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.ticker.scroll::after{content:"";position:absolute;left:18px;right:18px;bottom:-10px;height:8px;background:linear-gradient(var(--navy) 0 50%,var(--red) 50% 100%);border-radius:0 0 8px 8px}
+.ticker.scroll .tag{line-height:68px;border-radius:16px 0 0 16px}.ticker.scroll .tick-run{font-size:32px;line-height:68px}
+.tk-churchInfo .tag,.tk-general .tag{background:var(--green)}
+.tk-weekly .tag,.tk-daily .tag{background:var(--navy)}
+.tk-congregational .tag{background:var(--emerald,#0a9b5b)}
+.tk-special .tag{background:var(--gold);color:var(--deep)}
+.tk-important .tag{background:#ff8a00;color:#1b1200}
+.tk-serviceUpdates .tag{background:#fff;color:var(--deep)}
+.tk-churchNews .tag{background:var(--navy)}
+.ticker.tk-emergency{z-index:5;height:80px;background:#c40d16;border-top:4px solid #fff}
+.tk-emergency .tag{background:#fff;color:#c40d16;line-height:80px;display:flex;align-items:center;gap:12px}
+.tk-emergency .tag .dot{width:16px;height:16px;border-radius:50%;background:#c40d16;animation:blink 1.2s ease-in-out infinite}
+.tk-emergency .tick-run{font-weight:800;line-height:80px;font-size:34px}.tk-emergency .tick-run span::before{color:#fff}
+@keyframes blink{50%{opacity:.25}}
 
 /* ---------- timers ---------- */
 .tbadge{display:inline-flex;align-items:baseline;gap:14px;background:var(--panel);border:2px solid var(--emerald);padding:10px 22px;border-radius:12px;font:800 44px/1 var(--head);font-variant-numeric:tabular-nums;box-shadow:0 10px 24px rgba(0,0,0,.4)}

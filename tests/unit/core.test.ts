@@ -108,6 +108,19 @@ describe('take and clear', () => {
     expect(r.doc.state.items.badge00001.state).toBe('off');
   });
 
+  test('an emergency ticker is never pushed off by an ordinary scroll', () => {
+    const { r, add } = room();
+    add('ticker.weekly', 'weekly0001');
+    add('ticker.emergency', 'emerg00001');
+    add('ticker.daily', 'daily00001');
+    r.handle({ v: 1, t: 'take', itemId: 'weekly0001' }, 't');
+    r.handle({ v: 1, t: 'take', itemId: 'emerg00001' }, 't');
+    expect(r.doc.state.items.weekly0001.state).toBe('off');
+    r.handle({ v: 1, t: 'take', itemId: 'daily00001' }, 't');
+    expect(r.doc.state.items.emerg00001.state).toBe('on');
+    expect(r.doc.state.items.daily00001.state).toBe('on');
+  });
+
   test('clearing one screen keeps the item on the other', () => {
     const { r, add } = room();
     add('lowerThird.pastor', 'pastor0001');
@@ -236,6 +249,15 @@ describe('templates and validation', () => {
       expect(t).toBeDefined();
       expect(t!.defaultTargets.stage).toBe(true);
       expect(t!.defaultTargets.obs).toBe(n === 221);
+    }
+  });
+  test('announcement scrolls #229–238: on OBS and FreeShow, emergency also on Stage', () => {
+    for (let n = 229; n <= 238; n++) {
+      const t = TEMPLATE_LIST.find((x) => x.nums.includes(n));
+      expect(t?.component).toBe('ticker');
+      expect(t!.category).toBe(18);
+      expect(t!.defaultTargets.obs && t!.defaultTargets.freeshow).toBe(true);
+      expect(t!.defaultTargets.stage).toBe(n === 238);
     }
   });
   test('the 12 core templates are present', () => {

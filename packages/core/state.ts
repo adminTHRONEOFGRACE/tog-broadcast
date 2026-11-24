@@ -2,7 +2,7 @@
 // The same code runs in the cloud room, the Hub and every page, so all of them reach the same state.
 import { compare, type HLC } from './hlc';
 import { OUTPUTS, SLOT_MAX, type Item, type Op, type OutputConfig, type OutputId, type State, type TimerState } from './types';
-import { TEMPLATES } from './templates';
+import { EMERGENCY, TEMPLATES } from './templates';
 
 export type Clocks = Record<string, HLC>;
 
@@ -127,7 +127,8 @@ export function takeOps(s: State, itemId: string, tick: Tick, now: number): Op[]
   for (const o of OUTPUTS) {
     if (!it.targets[o]) continue;
     const rivals = Object.values(s.items)
-      .filter((x) => isItem(x) && x.id !== itemId && x.state === 'on' && x.slot === it.slot && x.targets[o] && !off.has(x.id))
+      // An emergency notice is never pushed off by an ordinary graphic (only by another emergency, Hide or Clear).
+      .filter((x) => isItem(x) && x.id !== itemId && x.state === 'on' && x.slot === it.slot && x.targets[o] && !off.has(x.id) && (EMERGENCY.has(it.template) || !EMERGENCY.has(x.template)))
       .sort((a, b) => a.takenAt - b.takenAt);
     const extra = rivals.length - (SLOT_MAX[it.slot] - 1);
     for (const r of rivals.slice(0, Math.max(0, extra))) off.add(r.id);
