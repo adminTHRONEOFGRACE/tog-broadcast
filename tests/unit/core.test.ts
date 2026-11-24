@@ -281,4 +281,20 @@ describe('templates and validation', () => {
     expect((created!.value as any).state).toBe('cued');
     expect(TEMPLATES['badge.live']).toBeDefined();
   });
+  test('hand-set positions are checked and kept inside the stage', () => {
+    const items = { item000001: makeItem('lowerThird.pastor', 'item000001', 't', 1) };
+    const ok = checkWrite(['items', 'item000001', 'pos'], { freeshow: { x: 120.4, y: -9999, s: 9 }, obs: null, evil: { x: 1, y: 1, s: 1 } }, items, 't')!;
+    expect(ok.value).toEqual({ freeshow: { x: 120, y: -1080, s: 2.5 } });
+    expect(checkWrite(['items', 'item000001', 'pos'], null, items, 't')!.value).toEqual({});
+    expect(checkWrite(['items', 'item000001', 'pos'], { obs: { x: 'left', y: 0, s: 1 } }, items, 't')).toBeUndefined();
+    expect(checkWrite(['items', 'item000001', 'pos'], { obs: { x: Infinity, y: 0, s: 1 } }, items, 't')).toBeUndefined();
+    expect(checkWrite(['items', 'item000001', 'pos', 'obs'], { x: 1, y: 1, s: 1 }, items, 't')).toBeUndefined();
+    // a position survives taking the item and a FreeShow data update
+    const d = newDoc();
+    applyOps(d, [{ path: ['items', 'item000001'], value: items.item000001, hlc: encode(1, 0, 'a') }]);
+    applyOps(d, [{ path: ['items', 'item000001', 'pos'], value: ok.value, hlc: encode(2, 0, 'a') }]);
+    applyOps(d, takeOps(d.state, 'item000001', () => encode(3, 0, 'a'), 3));
+    applyOps(d, [{ path: ['items', 'item000001', 'data'], value: { name: 'New name' }, hlc: encode(4, 0, 'a') }]);
+    expect(d.state.items.item000001.pos).toEqual({ freeshow: { x: 120, y: -1080, s: 2.5 } });
+  });
 });

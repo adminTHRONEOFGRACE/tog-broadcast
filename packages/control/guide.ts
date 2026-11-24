@@ -88,6 +88,20 @@ export const GUIDE: Section[] = [
     ],
   },
   {
+    id: 'move', title: 'Moving and resizing a graphic', tags: ['operator'],
+    body: [
+      'Any graphic can be moved to another place on the screen, or made bigger or smaller, if the usual place covers something (for example FreeShow\'s own Scripture bar).',
+      '1. Open the graphic in the Editor and press SHOW, so you can see it.',
+      '2. Open Move and resize on screen, under the SHOW and Hide buttons.',
+      '3. Choose the screen: OBS, FreeShow or Stage. Untick Same on every screen to move it on that screen only.',
+      '4. Drag the picture: the graphic follows your finger or mouse on the real screen straight away.',
+      '- The arrows move it 10 pixels at a time. On a laptop, click the picture, then use the arrow keys (hold Shift for 50).',
+      '- Size makes it smaller or bigger, from 30% to 250%. It grows from its own middle.',
+      '- Reset puts it back where the design puts it.',
+      'The new place is kept with that graphic in the Rundown, so it comes back in the same place next time you show it. Each graphic remembers its own place.',
+    ],
+  },
+  {
     id: 'rundown', title: 'The Rundown', tags: ['operator'],
     body: [
       'The Rundown lists every graphic prepared for the service, in order. A red row is on screen now.',

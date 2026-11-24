@@ -29,6 +29,14 @@ export const SLOT_MAX: Record<Slot, number> = {
   background: 1, frame: 1, fullscreen: 1, lower: 1, banner: 2, ticker: 1, badge: 3, watermark: 1, transition: 1,
 };
 
+/** Where an item sits on one screen: an offset in stage pixels (1920×1080) and a size (1 = as designed). */
+export interface Pos {
+  x: number;
+  y: number;
+  s: number;
+}
+export const POS_LIMITS = { x: 1920, y: 1080, sMin: 0.3, sMax: 2.5 };
+
 export interface Item {
   id: string;
   template: string;
@@ -41,6 +49,8 @@ export interface Item {
   autoOutMs?: number;
   /** position in the list on the control page */
   order: number;
+  /** moved or resized by hand on the control page, per screen; missing = where the template puts it */
+  pos?: Partial<Record<OutputId, Pos>>;
   updatedBy: string;
 }
 

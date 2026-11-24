@@ -1,11 +1,11 @@
 // Overlay page: /o/:output?k=KEY[&quality=lite|full|auto][&fps=30|60][&debug=1]
 // Transparent 1920×1080 for OBS Browser Source and FreeShow Website item. Never blanks on a network error.
 import { render as mount } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import './overlay.css';
 import { Sync, type Status } from '../core/client';
 import { visibleOn, type Doc } from '../core/state';
-import { SLOT_Z, OUTPUTS, type Item, type OutputId } from '../core/types';
+import { SLOT_Z, OUTPUTS, type Item, type OutputId, type Pos } from '../core/types';
 import { render, TICKING, type Ctx } from './templates';
 
 const q = new URLSearchParams(location.search);
@@ -40,6 +40,28 @@ function useLeaving(items: Item[]) {
     setTimeout(() => setLeaving((l) => l.filter((x) => !gone.includes(x))), OUT_MS);
   }, [items]);
   return leaving.filter((l) => !items.some((i) => i.id === l.id));
+}
+
+/** One graphic. A hand-set position (moved and resized on the control page) is a transform on the wrapper, so it
+ *  stays within Lite mode. Resizing grows from the graphic's own centre, measured from its layout box. */
+function Placed({ pos, z, out, template, children }: { pos?: Pos; z: number; out: boolean; template: string; children: preact.ComponentChildren }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const moved = !!pos && (pos.x !== 0 || pos.y !== 0 || pos.s !== 1);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (!moved || pos!.s === 1) { el.style.transformOrigin = ''; return; }
+    const fx = el.firstElementChild as HTMLElement | null;
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    for (const c of Array.from(fx?.children ?? []) as HTMLElement[]) {
+      if (!c.offsetWidth && !c.offsetHeight) continue;
+      l = Math.min(l, c.offsetLeft); t = Math.min(t, c.offsetTop);
+      r = Math.max(r, c.offsetLeft + c.offsetWidth); b = Math.max(b, c.offsetTop + c.offsetHeight);
+    }
+    el.style.transformOrigin = l === Infinity ? '' : `${(l + r) / 2}px ${(t + b) / 2}px`;
+  });
+  const tf = moved ? `;transform:translate3d(${pos!.x}px,${pos!.y}px,0) scale(${pos!.s})` : '';
+  return <div ref={ref} class={'it' + (out ? ' out' : '')} style={`z-index:${z}${tf}`} data-template={template}>{children}</div>;
 }
 
 function Fps() {
@@ -96,9 +118,9 @@ function App() {
           }
           const c: Ctx = { state: doc.state, output, now: t, badgeIndex };
           return (
-            <div key={i.id} class={'it' + (out ? ' out' : '')} style={`z-index:${SLOT_Z[i.slot]}`} data-template={i.template}>
+            <Placed key={i.id} pos={i.pos?.[output]} z={SLOT_Z[i.slot]} out={out} template={i.template}>
               <div class="fx">{render(i, c)}</div>
-            </div>
+            </Placed>
           );
         })}
       </div>
