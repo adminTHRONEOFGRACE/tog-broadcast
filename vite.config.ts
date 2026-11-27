@@ -14,6 +14,6 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'es2020',
     assetsInlineLimit: 0,
-    rollupOptions: { input: { o: resolve(__dirname, 'web/o.html'), control: resolve(__dirname, 'web/control.html') } },
+    rollupOptions: { input: { o: resolve(__dirname, 'web/o.html'), control: resolve(__dirname, 'web/control.html'), home: resolve(__dirname, 'web/home.html') } },
   },
 });

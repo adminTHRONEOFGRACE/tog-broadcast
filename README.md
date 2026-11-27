@@ -3,6 +3,7 @@
 Live broadcast graphics for RCCG Throne of Grace, Hessle: lyrics, Scripture, names, announcements, countdowns,
 speaker timers and more, on OBS, FreeShow and a Stage screen, all run from one control page.
 
+- Home page: `https://broadcast.rccgthroneofgracehessleuk.org/` (public; tabs to Control and the Broadcast Kit at `https://versatilesaint.github.io/throne-of-grace-freeshow/`)
 - Control page: `https://broadcast.rccgthroneofgracehessleuk.org/control` (Studio dock: "Broadcast overlays ↗")
 - Screen links: `/o/obs?k=…`, `/o/freeshow?k=…`, `/o/stage?k=…` (copy them from Settings on the control page)
 
@@ -46,6 +47,7 @@ Build the link program: `npm run build:link` (outputs to `dist-link/`).
 packages/core       state, merge rules, sync protocol, templates, timers, UK time (shared by everything)
 packages/renderer   the overlay page (/o/:output)
 packages/control    the control page (/control)
+packages/home       the public home page (/): plain HTML/CSS, no script
 apps/cloud          Cloudflare Worker + Durable Object "OverlayRoom"
 apps/link           FreeShow link program (Windows, Mac, Linux; Bun-compiled)
 apps/hub            offline Hub (Phase 3)

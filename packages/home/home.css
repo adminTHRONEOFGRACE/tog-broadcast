@@ -1,0 +1,85 @@
+/* ===================== Home page (/) =====================
+   Public landing page with tabs to Control and the Broadcast Kit. Same colours and fonts as the
+   control page. Plain HTML/CSS (no script). Motion is transform/opacity only and stops for reduced motion. */
+@import '../core/fonts.css';
+:root{
+  --wall:#030f0b;--line:rgba(190,255,220,.13);--line2:rgba(190,255,220,.24);--ink:#eef7f1;--muted:#a9c4b5;
+  --green:#0A9B5B;--green2:#3ddc84;--gold:#D8A629;--gold2:#F2C94C;--red:#D71920;--navy:#092B57;--focus:#F2C94C;
+  --card:rgba(9,32,24,.94);--card2:rgba(255,255,255,.07);
+  --head:Montserrat,'Segoe UI',Arial,sans-serif;--body:Inter,'Segoe UI',Arial,sans-serif;--ease:cubic-bezier(.2,.9,.25,1.15);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--wall);color:var(--ink);font:400 16px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+body{position:relative;display:flex;flex-direction:column;min-height:100vh;overflow-x:hidden}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* wallpaper (same as the control page) */
+.wall{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+  background:radial-gradient(70vw 50vw at 88% -12%,rgba(10,155,91,.30),transparent 60%),radial-gradient(60vw 50vw at -12% 112%,rgba(9,43,87,.55),transparent 60%),radial-gradient(40vw 30vw at 50% 45%,rgba(216,166,41,.08),transparent 70%),var(--wall)}
+.wall .blob{position:absolute;width:40vmax;height:40vmax;border-radius:50%;opacity:.22;filter:blur(70px);animation:float 28s ease-in-out infinite alternate;will-change:transform}
+.wall .b1{background:#0A9B5B;top:-14vmax;right:-8vmax}.wall .b2{background:#092B57;bottom:-18vmax;left:-10vmax;animation-delay:-9s;opacity:.4}
+.wall .b3{background:#D8A629;top:35%;left:42%;width:22vmax;height:22vmax;opacity:.08;animation-delay:-17s}
+@keyframes float{to{transform:translate3d(4vmax,-3vmax,0) scale(1.08)}}
+
+/* top bar with tabs */
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:60px;padding:8px 16px;
+  background:rgba(5,22,16,.86);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:auto}
+.brand img{height:36px;width:auto}
+.grad{font:800 18px var(--head);letter-spacing:.02em;background:linear-gradient(90deg,#fff 0%,#9ff0c6 45%,var(--gold2) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid var(--line)}
+.tab{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:10px;text-decoration:none;font:700 14px var(--head);letter-spacing:.02em;color:var(--muted);transition:background .15s,color .15s}
+.tab:hover{color:var(--ink);background:var(--card2)}
+.tab[aria-current=page]{color:#08140e;background:linear-gradient(180deg,#ffe58a,var(--gold2) 45%,var(--gold))}
+.ext{font-size:13px;opacity:.8}
+
+/* hero */
+.main{position:relative;z-index:1;flex:1;width:100%;max-width:1080px;margin:0 auto;padding:40px 16px 48px}
+.hero{text-align:center}
+.logo{width:min(520px,86vw);height:auto;filter:drop-shadow(0 24px 50px rgba(10,155,91,.35));animation:bootin .8s var(--ease) both}
+h1{margin:10px 0 6px;font:800 clamp(30px,6vw,52px)/1.05 var(--head);letter-spacing:.14em;text-transform:uppercase;color:var(--gold2);animation:fadeup .6s .15s both}
+.hero p{max-width:620px;margin:0 auto;color:var(--muted);font-size:17px;animation:fadeup .6s .25s both}
+@keyframes bootin{from{opacity:0;transform:perspective(800px) rotateX(35deg) scale(.85)}}
+@keyframes fadeup{from{opacity:0;transform:translateY(10px)}}
+
+/* destination cards */
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:40px}
+.card{position:relative;display:flex;align-items:flex-start;gap:16px;padding:22px 22px 22px 20px;border-radius:20px;text-decoration:none;
+  background:var(--card);border:1px solid var(--line);box-shadow:0 24px 60px -28px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.06);
+  overflow:hidden;transition:transform .25s var(--ease),border-color .2s;animation:fadeup .6s both}
+.card:nth-child(2){animation-delay:.08s}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px}
+.c-control::before{background:linear-gradient(90deg,var(--green),var(--green2))}
+.c-kit::before{background:linear-gradient(90deg,var(--navy),var(--red) 60%,var(--gold2))}
+.card:hover{transform:translateY(-4px);border-color:var(--line2)}
+.icon{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:16px;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.c-control .icon{background:linear-gradient(160deg,var(--green),#06512f)}
+.c-kit .icon{background:linear-gradient(160deg,#1f4fa0,var(--navy))}
+.txt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.txt b{font:800 24px var(--head);letter-spacing:.01em}
+.txt>span:last-child{color:var(--muted);font-size:15px}
+.kicker{display:inline-flex;align-items:center;gap:8px;font:700 12px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--gold2)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green2)}
+.go{margin-left:auto;align-self:center;font:800 26px var(--head);color:var(--gold2);transition:transform .25s var(--ease)}
+.card:hover .go{transform:translateX(4px)}
+.c-kit:hover .go{transform:translate(3px,-3px)}
+
+.foot{position:relative;z-index:1;text-align:center;color:var(--muted);font-size:13px;padding:0 16px 72px}
+
+/* brand ribbon along the bottom */
+.ribbon{position:absolute;left:0;right:0;bottom:0;height:44px;overflow:hidden;z-index:0;pointer-events:none}
+.ribbon i{position:absolute;left:-5%;right:-5%;border-radius:50%}
+.r-blue{top:0;height:46px;background:#1b2a8f;opacity:.85}
+.r-red{top:16px;height:70px;background:var(--red);opacity:.9}
+
+@media (max-width:760px){
+  .cards{grid-template-columns:1fr}
+  .bar{justify-content:center}.brand{margin-right:0}
+  .tabs{width:100%;justify-content:space-between}.tab{flex:1;justify-content:center;padding:8px 6px;font-size:13px}
+  .main{padding-top:28px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}

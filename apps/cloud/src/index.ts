@@ -1,4 +1,5 @@
 // Worker tog-broadcast: broadcast.rccgthroneofgracehessleuk.org
+//   /                public home page (tabs: Control, Broadcast Kit)
 //   /o/:output?k=…   overlay page for OBS, FreeShow or Stage (display-only link)
 //   /control         control page (Cloudflare Access sign-in)
 //   /ws              live connection (displays with their key; controls signed in)
@@ -21,6 +22,7 @@ const SECURITY = {
 };
 // Overlay pages may be framed only by our own control page (its live previews).
 const CSP_DISPLAY = "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
+const CSP_HOME = "default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const CSP_CONTROL = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 /** Same-site check for writes and control WebSockets. Compares with the Host the browser used
@@ -115,7 +117,8 @@ export default {
       return page(env, req, 'control.html', CSP_CONTROL);
     }
 
-    if (p === '/') return Response.redirect(url.origin + '/control', 302);
+    // ---- public home page: links to /control (signed in) and the Broadcast Kit site. No data, no script.
+    if (p === '/' || p === '/index.html') return page(env, req, 'home.html', CSP_HOME);
 
     // The guide PDF is for signed-in Media team members only (served above at /control/guide.pdf).
     if (p === '/guide.pdf') return new Response('Not found', { status: 404, headers: SECURITY });
