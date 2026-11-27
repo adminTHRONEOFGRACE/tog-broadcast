@@ -166,6 +166,10 @@ await stage.waitForSelector('.lt .name:has-text("Split Pastor A")', { timeout: 3
 await obs.waitForSelector('.lt', { state: 'detached', timeout: 3000 });
 await fs.waitForSelector('.lt', { state: 'detached', timeout: 3000 });
 ok(true, 'Send to Stage: A moves to the Stage screen only');
+await control.click('.pane.named >> nth=0 >> .route button:has-text("All")');
+await obs.waitForSelector('.lt .name:has-text("Split Pastor A")', { timeout: 3000 });
+await fs.waitForSelector('.lt .name:has-text("Split Pastor A")', { timeout: 3000 });
+ok((await stage.locator('.lt .name:has-text("Split Pastor A")').count()) === 1, 'Send to All: A shows on OBS, FreeShow and Stage');
 await control.click('.splitbar button:has-text("Hide A + B")');
 await control.click('.splitbar button:has-text("Split editor")'); // back to one editor
 await control.waitForTimeout(300);

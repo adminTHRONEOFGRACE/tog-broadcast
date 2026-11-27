@@ -398,15 +398,16 @@ function Monitor({ o, doc, links, count, live, calm, clear }: { o: OutputId; doc
   );
 }
 
-/** One flick: send a graphic to OBS, to FreeShow, to both, or to the Stage screen only. Each option is "only here":
+/** One flick: send a graphic to OBS, to FreeShow, to both, to the Stage screen only, or to all three. Each option is "only here":
  *  it sets all three screens. Other mixes (e.g. OBS and Stage) use the OBS / FreeShow / Stage chips below it.
  *  If the graphic is already on screen, it is taken again so it replaces whatever sits in its place on the new screen. */
-type Route = 'obs' | 'both' | 'freeshow' | 'stage';
+type Route = 'obs' | 'both' | 'freeshow' | 'stage' | 'all';
 const ROUTES: Record<Route, Record<OutputId, boolean>> = {
   obs: { obs: true, freeshow: false, stage: false },
   both: { obs: true, freeshow: true, stage: false },
   freeshow: { obs: false, freeshow: true, stage: false },
   stage: { obs: false, freeshow: false, stage: true },
+  all: { obs: true, freeshow: true, stage: true },
 };
 function RouteSwitch({ it, sync }: { it: Item; sync: Sync }) {
   const cur = (Object.keys(ROUTES) as Route[]).find((r) => OUTPUTS.every((o) => !!it.targets[o] === ROUTES[r][o])) ?? '';
@@ -424,6 +425,7 @@ function RouteSwitch({ it, sync }: { it: Item; sync: Sync }) {
       {opt('both', 'Both', 'Live stream and the projector')}
       {opt('freeshow', 'FreeShow', 'Projector only')}
       {opt('stage', 'Stage', 'Stage screen (facing the pulpit) only')}
+      {opt('all', 'All', 'All three screens: stream, projector and Stage')}
     </div>
   );
 }
