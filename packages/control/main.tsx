@@ -398,16 +398,23 @@ function Monitor({ o, doc, links, count, live, calm, clear }: { o: OutputId; doc
   );
 }
 
-/** One flick: send a graphic to OBS, to FreeShow, or to both (Stage keeps its own switch).
+/** One flick: send a graphic to OBS, to FreeShow, to both, or to the Stage screen only. Each option is "only here":
+ *  it sets all three screens. Other mixes (e.g. OBS and Stage) use the OBS / FreeShow / Stage chips below it.
  *  If the graphic is already on screen, it is taken again so it replaces whatever sits in its place on the new screen. */
+type Route = 'obs' | 'both' | 'freeshow' | 'stage';
+const ROUTES: Record<Route, Record<OutputId, boolean>> = {
+  obs: { obs: true, freeshow: false, stage: false },
+  both: { obs: true, freeshow: true, stage: false },
+  freeshow: { obs: false, freeshow: true, stage: false },
+  stage: { obs: false, freeshow: false, stage: true },
+};
 function RouteSwitch({ it, sync }: { it: Item; sync: Sync }) {
-  const cur = it.targets.obs && it.targets.freeshow ? 'both' : it.targets.obs ? 'obs' : it.targets.freeshow ? 'freeshow' : '';
-  const set = (r: 'obs' | 'freeshow' | 'both') => {
-    const obs = r !== 'freeshow', fs = r !== 'obs';
-    sync.send({ t: 'patch', ops: [{ path: ['items', it.id, 'targets', 'obs'], value: obs, hlc: '' }, { path: ['items', it.id, 'targets', 'freeshow'], value: fs, hlc: '' }] });
+  const cur = (Object.keys(ROUTES) as Route[]).find((r) => OUTPUTS.every((o) => !!it.targets[o] === ROUTES[r][o])) ?? '';
+  const set = (r: Route) => {
+    sync.send({ t: 'patch', ops: OUTPUTS.map((o) => ({ path: ['items', it.id, 'targets', o], value: ROUTES[r][o], hlc: '' })) });
     if (it.state === 'on') sync.send({ t: 'take', itemId: it.id });
   };
-  const opt = (r: 'obs' | 'both' | 'freeshow', l: string, hint: string) => (
+  const opt = (r: Route, l: string, hint: string) => (
     <button type="button" role="radio" aria-checked={cur === r} class={'seg' + (cur === r ? ' on' : '')} onClick={() => set(r)} title={hint}>{l}</button>
   );
   return (
@@ -416,6 +423,7 @@ function RouteSwitch({ it, sync }: { it: Item; sync: Sync }) {
       {opt('obs', 'OBS', 'Live stream only')}
       {opt('both', 'Both', 'Live stream and the projector')}
       {opt('freeshow', 'FreeShow', 'Projector only')}
+      {opt('stage', 'Stage', 'Stage screen (facing the pulpit) only')}
     </div>
   );
 }
