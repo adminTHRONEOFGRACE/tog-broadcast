@@ -4,6 +4,8 @@
 //     "Scripture from FreeShow" lower third (and in Follow mode shows / hides it by itself).
 //  3. Switches the OBS source that carries FreeShow's NDI picture on or off, as asked on the control page
 //     (OBS WebSocket v5, port 4455).
+//  4. Camera frames (when "Automatic placement" is on): moves and sizes the OBS camera sources under the
+//     windows of the frame on air, in the scene that is on air, and hides the cameras the frame doesn't use.
 // FAIL SAFE: if FreeShow can't be reached or its answer isn't fully understood, nothing is sent to air,
 // and in Follow mode the lower third is taken off. If this program stops, the room takes it off within 10 s.
 //
@@ -16,10 +18,11 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { readFreeShowOutput, type FreeShowRead } from '../../packages/core/freeshow';
+import { camPlan, H as STAGE_H, W as STAGE_W } from '../../packages/core/frames';
 import type { LinkStatus } from '../../packages/core/protocol';
 import { applyOps, newDoc, type Doc } from '../../packages/core/state';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const POLL_MS = 330;
 const STATUS_MS = 3000;
 const PING_MS = 4000;
@@ -177,6 +180,7 @@ function cloudLoop(c: Config) {
       else if (m.t === 'patch') applyOps(doc, m.ops || []);
       else return;
       obsWant();
+      camWant();
     };
     ws.onclose = (e) => {
       clearInterval(ping);
@@ -258,7 +262,8 @@ function obsLoop(c: Config) {
       try { m = JSON.parse(String(e.data)); } catch { return; }
       if (m.op === 0) {
         const a = m.d?.authentication;
-        const d: any = { rpcVersion: 1, eventSubscriptions: 0 };
+        // Scenes events (1 << 2): re-place the cameras when another scene goes on air.
+        const d: any = { rpcVersion: 1, eventSubscriptions: 1 << 2 };
         if (a) d.authentication = obsAuth(c.obsPassword || '', a.salt, a.challenge);
         ws.send(JSON.stringify({ op: 1, d }));
       } else if (m.op === 2) {
@@ -269,6 +274,11 @@ function obsLoop(c: Config) {
         status.obs = 'ok';
         sendStatus();
         obsWant();
+        camApplied = undefined;
+        camWant();
+      } else if (m.op === 5 && m.d?.eventType === 'CurrentProgramSceneChanged') {
+        camApplied = undefined;
+        camWant();
       } else if (m.op === 7) {
         pending.get(m.d?.requestId)?.(m.d);
         pending.delete(m.d?.requestId);
@@ -285,6 +295,59 @@ function obsLoop(c: Config) {
     ws.onerror = () => { /* onclose follows */ };
   };
   connect();
+}
+
+
+// ---------------------------------------------------------------- OBS: camera frames (automatic placement)
+let camApplied: string | undefined;
+let camBusy = false;
+/** Moves the camera sources under the windows of the frame on air (see core/frames.ts camPlan). */
+async function camWant() {
+  if (!haveState || !obsReady || camBusy) return;
+  const plan = camPlan(doc.state as never);
+  if (!plan) return; // automatic placement off: never touch OBS
+  const planKey = JSON.stringify(plan);
+  camBusy = true;
+  try {
+    const scene = (await obsRequest('GetCurrentProgramScene')).responseData;
+    const sceneName: string | undefined = scene?.currentProgramSceneName ?? scene?.sceneName;
+    if (!sceneName) return;
+    const key = JSON.stringify([sceneName, plan]);
+    if (key === camApplied) return;
+    // Canvas size: windows are in 1920×1080 stage pixels.
+    const v = (await obsRequest('GetVideoSettings')).responseData;
+    const kx = (v?.baseWidth || STAGE_W) / STAGE_W, ky = (v?.baseHeight || STAGE_H) / STAGE_H;
+    const idOf = async (name: string) => (await obsRequest('GetSceneItemId', { sceneName, sourceName: name })).responseData?.sceneItemId as number | undefined;
+    let placed = 0;
+    const missing: string[] = [];
+    for (const s of plan.show) {
+      const id = await idOf(s.name);
+      if (typeof id !== 'number') { missing.push(s.name); continue; }
+      await obsRequest('SetSceneItemTransform', {
+        sceneName, sceneItemId: id,
+        sceneItemTransform: {
+          positionX: Math.round(s.x * kx), positionY: Math.round(s.y * ky), alignment: 5, rotation: 0,
+          boundsType: plan.fit === 'fit' ? 'OBS_BOUNDS_SCALE_INNER' : 'OBS_BOUNDS_SCALE_OUTER',
+          boundsWidth: Math.max(1, Math.round(s.w * kx)), boundsHeight: Math.max(1, Math.round(s.h * ky)), boundsAlignment: 0,
+          cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0,
+          // OBS 31+: keep a filled camera inside its window (older OBS ignores it)
+          cropToBounds: plan.fit === 'fill',
+        },
+      });
+      await obsRequest('SetSceneItemEnabled', { sceneName, sceneItemId: id, sceneItemEnabled: true });
+      placed++;
+    }
+    for (const name of plan.hide) {
+      const id = await idOf(name);
+      if (typeof id === 'number') await obsRequest('SetSceneItemEnabled', { sceneName, sceneItemId: id, sceneItemEnabled: false });
+    }
+    camApplied = key;
+    log(`OBS cameras: ${plan.frame ? 'frame layout' : 'Camera 1 full screen'} in "${sceneName}" (${placed} placed${missing.length ? `, not in this scene: ${missing.join(', ')}` : ''})`);
+  } finally {
+    camBusy = false;
+  }
+  // The state may have changed while we were busy: go again only if the plan is different now.
+  if (JSON.stringify(camPlan(doc.state as never)) !== planKey) setTimeout(camWant, 250);
 }
 
 // ---------------------------------------------------------------- start

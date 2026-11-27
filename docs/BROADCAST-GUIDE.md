@@ -26,6 +26,7 @@ The same guide is in Broadcast OS itself (the Guide button), where you can pick 
 - [The Rundown](#rundown) · Operator
 - [Song lyrics](#lyrics) · Worship & Scripture, Operator
 - [Bible verses](#scripture) · Worship & Scripture, Operator
+- [Camera frames (split screen, picture-in-picture and more)](#frames) · Operator, Setup (once)
 - [Clearing screens (and emergencies)](#clear) · Everyone, Operator
 - [The speaker timer](#timer) · Speaker timer, Operator
 - [Scripture from FreeShow](#freeshow) · FreeShow link, Worship & Scripture, Operator
@@ -169,6 +170,33 @@ Do not paste lyrics we have no licence for. Add the Copyright Information bar (#
 Type the reference (for example John 3:16), the translation, and paste the text. Long passages are split into pages by themselves: Next ▶ shows the next page.
 
 If the verse is already on FreeShow, you don’t need to type it: see “Scripture from FreeShow”.
+
+<a id="frames"></a>
+## Camera frames (split screen, picture-in-picture and more)
+
+*For: Operator · Setup (once)*
+
+Camera frames are in Templates under 6. Camera overlays. A frame is a branded panel with see-through windows; the cameras themselves come from OBS, sitting under the windows. Frames go to OBS (the stream) by default.
+
+| Frame | What it shows |
+|---|---|
+| #76 Full Camera Frame | One camera in a gold frame, with the church logo |
+| #80 Picture-in-Picture | Full camera plus a small window in a corner (size and corner adjustable) |
+| #81 Dual Camera · #83 Split Screen | Two windows side by side; Split Screen has an adjustable width |
+| #82 Triple Camera · #239 Quad Multi-Camera | One big and two small windows, or a 2 × 2 grid |
+| #86 Camera + Scripture · #87 Camera + Lyrics | Camera with a Bible verse panel (Prev/Next pages) or a lyrics band (Prev/Next lines) |
+| #88 Camera + Presentation · #90 Guest Video Call | Big window for slides or a video-call guest, small window for the church camera |
+| #89 Interview / Testimony | Two windows with name straps |
+| #84 Vertical Camera | A 9:16 window for phone footage |
+| #91 Live Camera Border · #92 Corners | An animated border, or just gold corner marks, over the full camera |
+| #240 Camera + Announcement · #241 Camera + Countdown | Camera with an announcement or a countdown panel |
+| #93 Multi-Camera ID | Only the window labels (CAM 1, CAM 2…), for any grid |
+
+Every frame has two looks (Look: Bold 3D or Flat), an outer margin and a gap you can change, labels for each window, and Move and resize like any graphic.
+
+Getting the cameras under the windows. Automatic: in Settings › Camera frames in OBS, type the name of each OBS camera source and switch Automatic placement on. When a frame is shown, the FreeShow link moves and sizes those cameras in the scene that is on air, hides the cameras the frame doesn’t use, and puts Camera 1 back to full screen when the frame is hidden. By hand: the Editor shows OBS position for each window (X, Y, width, height); in OBS right-click the camera › Transform › Edit Transform, set Position, set Bounding Box Type to Scale to outer bounds and the Bounding Box Size to the width and height.
+
+Window N camera chooses which source goes in each window (Camera 1–4, Slides, Guest, or Nothing).
 
 <a id="clear"></a>
 ## Clearing screens (and emergencies)

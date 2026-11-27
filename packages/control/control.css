@@ -277,3 +277,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .possize{display:flex;align-items:center;gap:8px;font-weight:700}
 .possize input{width:140px}
 .pos .muted{color:var(--muted)}
+
+/* ---------- camera frames: OBS position box ---------- */
+.obspos{margin:14px 0 6px;padding:12px 14px;border-radius:14px;background:var(--bg2);border:1px solid var(--line)}
+.obspos table{width:100%;border-collapse:collapse;font-size:14px}
+.obspos td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:middle}
+.obspos td small{color:var(--muted)}
+.obspos .mono{font:600 13px/1.3 ui-monospace,Menlo,monospace;white-space:nowrap}

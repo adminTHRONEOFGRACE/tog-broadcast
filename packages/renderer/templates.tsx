@@ -4,6 +4,7 @@ import { lines, pages } from '../core/templates';
 import { fmt, timerView } from '../core/timer';
 import { londonTimeToday, londonToEpoch } from '../core/uktime';
 import type { Item, OutputId, State } from '../core/types';
+import { Frame } from './frames';
 
 export interface Ctx {
   state: State;
@@ -250,6 +251,11 @@ export function render(it: Item, c: Ctx) {
     case 'countdown.service': return <Countdown d={d} c={c} />;
     case 'ticker.news': return <Ticker d={d} />;
     default:
+      if (it.template.startsWith('frame.')) {
+        // Frames use exact stage pixels (OBS lines cameras up with them), so they ignore the safe margin.
+        const sa = c.state.outputs[c.output]?.safeArea ?? 0;
+        return <Frame preset={it.template.slice(6)} d={d} now={c.now} safe={sa} />;
+      }
       if (it.template.startsWith('timer.')) return <Timer d={d} c={c} it={it} />;
       if (it.template.startsWith('ticker.')) return <Ticker d={d} preset={it.template.slice(7)} now={c.now} />;
       return null;
@@ -257,4 +263,4 @@ export function render(it: Item, c: Ctx) {
 }
 
 /** Templates that need a redraw every second while on air. */
-export const TICKING = (tpl: string) => tpl.startsWith('timer.') || tpl.startsWith('countdown.');
+export const TICKING = (tpl: string) => tpl.startsWith('timer.') || tpl.startsWith('countdown.') || tpl === 'frame.camCountdown';

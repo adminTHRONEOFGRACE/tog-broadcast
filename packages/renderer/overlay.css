@@ -144,3 +144,44 @@ body{font-family:var(--body);color:var(--ink);-webkit-font-smoothing:antialiased
 
 /* hand-set position from the control page (transform only, so Lite mode is kept) */
 .it{transition:transform .12s ease-out}
+
+/* ---------- camera frames (#76–93, #239–241): panels with see-through windows (core/frames.ts) ---------- */
+.frame{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.frame *{box-sizing:border-box}
+.fsvg{position:absolute;left:0;top:0;display:block}
+.flabel{position:absolute;transform:translateY(-100%);display:flex;flex-direction:column;align-items:flex-start;max-width:900px}
+.flabel b{font:800 30px/1.15 var(--head);letter-spacing:.02em;white-space:nowrap}
+.flabel span{font:600 22px/1.2 var(--body);color:var(--ink2);padding:6px 20px 8px;white-space:nowrap}
+.flabel.b b{padding:10px 22px 10px;border-radius:10px 10px 10px 0;background:linear-gradient(180deg,var(--emerald),var(--deep));border-top:3px solid var(--gold2);box-shadow:0 10px 24px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.25)}
+.flabel.b span{background:var(--panel2);border-radius:0 0 10px 10px;box-shadow:0 10px 20px rgba(0,0,0,.35)}
+.flabel.f b{padding:8px 18px;border-radius:6px;background:var(--deep);border-left:5px solid var(--gold)}
+.flabel.f span{background:rgba(0,0,0,.55);border-radius:0 0 6px 6px}
+.flogo{position:absolute;height:86px;width:auto;opacity:.95}
+.flat .flogo{height:70px}
+
+.fpanel{position:absolute;display:flex;flex-direction:column;justify-content:center;padding:36px 44px;overflow:hidden;text-align:center;align-items:center}
+.fpanel.b{border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(0,0,0,.30));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 2px rgba(242,201,76,.55),0 20px 40px rgba(0,0,0,.35)}
+.fpanel.f{border-radius:10px;background:rgba(0,0,0,.28);border:2px solid var(--gold)}
+.fref{font:800 40px/1.2 var(--head);color:var(--gold2);letter-spacing:.03em;margin-bottom:22px}
+.fbody{font:600 52px/1.32 var(--body);width:100%;max-height:78%;overflow:hidden}
+.fpg{position:absolute;right:26px;bottom:18px;font:600 22px var(--body);opacity:.7}
+.fly{font:700 50px/1.25 var(--head);width:100%;max-height:100%;overflow:hidden}
+.fly div+div{margin-top:4px}
+.fkick{font:800 24px/1.2 var(--head);letter-spacing:.16em;text-transform:uppercase;color:var(--gold2);margin-bottom:14px}
+.fhead{font:800 62px/1.08 var(--head);margin-bottom:18px}
+.fhead.sm{font-size:46px}
+.fpanel p{font:400 34px/1.4 var(--body);margin:0 0 20px;color:var(--ink2)}
+.fwhen{font:600 30px/1.2 var(--body);background:rgba(0,0,0,.28);border:1px solid rgba(216,166,41,.55);padding:10px 22px;border-radius:999px}
+.fnum{width:100%;white-space:nowrap;overflow:hidden;text-align:center;font:800 150px/1 var(--head);font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 6px 16px rgba(0,0,0,.45)}
+.fcap{font:700 36px/1.2 var(--head)}
+.k-caption{padding:20px 28px}
+.k-lyrics{padding:20px 60px}
+
+/* Live Camera Border (#91): a ring whose light turns round (the gradient rotates: transform only) */
+.fring{position:absolute;overflow:hidden;padding:16px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.fring.f{padding:6px}
+.fring i{position:absolute;left:50%;top:50%;width:200vmax;height:200vmax;margin:-100vmax 0 0 -100vmax;background:conic-gradient(from 0deg,var(--gold2),var(--emerald),var(--deep),var(--emerald),var(--gold2),var(--red),var(--navy),var(--gold2));animation:fring 6s linear infinite}
+.fring.f i{background:conic-gradient(from 0deg,var(--gold),var(--gold) 20%,var(--emerald) 50%,var(--gold) 80%)}
+@keyframes fring{to{transform:rotate(1turn)}}
+.reduce .fring i{animation:none}
+@media (prefers-reduced-motion:reduce){.fring i{animation:none}}

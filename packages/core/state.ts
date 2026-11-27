@@ -1,7 +1,7 @@
 // The live state and how changes (ops) merge. Last writer wins per field, by Hybrid Logical Clock.
 // The same code runs in the cloud room, the Hub and every page, so all of them reach the same state.
 import { compare, type HLC } from './hlc';
-import { OUTPUTS, SLOT_MAX, type Item, type Op, type OutputConfig, type OutputId, type State, type TimerState } from './types';
+import { CAM_DEFAULTS, OUTPUTS, SLOT_MAX, type Item, type Op, type OutputConfig, type OutputId, type State, type TimerState } from './types';
 import { EMERGENCY, TEMPLATES } from './templates';
 
 export type Clocks = Record<string, HLC>;
@@ -34,7 +34,7 @@ export function initialState(): State {
       website: 'rccgthroneofgracehessleuk.org',
       liveManual: false,
     },
-    link: { follow: true, ndiShow: false, ndiSource: 'FreeShow NDI' },
+    link: { follow: true, ndiShow: false, ndiSource: 'FreeShow NDI', ...CAM_DEFAULTS },
   };
 }
 

@@ -3,6 +3,7 @@
 // Fields are plain descriptors (not zod): they build the editor on the control page and validate input,
 // and keep the overlay page's JavaScript small.
 import type { OutputId, Slot } from './types';
+import { FRAME_SOURCES } from './frames';
 
 export type Field =
   | { key: string; label: string; type: 'text'; max?: number; placeholder?: string; help?: string }
@@ -12,7 +13,7 @@ export type Field =
   | { key: string; label: string; type: 'toggle'; help?: string }
   | { key: string; label: string; type: 'datetime'; help?: string };
 
-export type Component = 'lyrics' | 'scripture' | 'title' | 'lowerThird' | 'card' | 'badge' | 'logo' | 'countdown' | 'timer' | 'ticker' | 'bar';
+export type Component = 'lyrics' | 'scripture' | 'title' | 'lowerThird' | 'card' | 'badge' | 'logo' | 'countdown' | 'timer' | 'ticker' | 'bar' | 'frame';
 
 export interface Template {
   key: string;
@@ -89,6 +90,91 @@ const scrollPreset = (num: number, key: string, name: string, tag: string, sampl
 });
 /** Emergency notices: never pushed off screen by an ordinary graphic; only Hide or Clear removes them. */
 export const EMERGENCY = new Set(['ticker.emergency']);
+
+
+// ---- 6. Camera overlays (#76–93, owner's extras #239–241). Branded panels with see-through windows; OBS puts the
+// cameras under the windows (by hand with "OBS position", or automatically through the FreeShow link).
+// Geometry lives in core/frames.ts. Every frame has the two looks (Bold 3D / Flat) and adjustable margins and gaps.
+const FRAME_STYLE: Field = { key: 'style', label: 'Look', type: 'select', options: [['bold', 'Bold 3D'], ['flat', 'Flat']] };
+const winFields = (n: number, labels: string[], srcs: string[], withLabel = true): Field[] =>
+  Array.from({ length: n }, (_, i) => [
+    ...(withLabel ? [{ key: 'label' + (i + 1), label: `Window ${i + 1} label`, type: 'text', max: 40, placeholder: labels[i] } as Field] : []),
+    { key: 'src' + (i + 1), label: `Window ${i + 1} camera`, type: 'select', options: FRAME_SOURCES, help: 'Which OBS source the FreeShow link puts in this window' } as Field,
+  ]).flat();
+const winDefaults = (n: number, labels: string[], srcs: string[]) =>
+  Object.fromEntries(Array.from({ length: n }, (_, i) => [['label' + (i + 1), labels[i]], ['src' + (i + 1), srcs[i]]]).flat());
+const MARGIN: Field = { key: 'margin', label: 'Outer margin (px)', type: 'number', min: 0, max: 200 };
+const GAP: Field = { key: 'gap', label: 'Gap between windows (px)', type: 'number', min: 0, max: 120 };
+const SHOW_LABELS: Field = { key: 'showLabels', label: 'Show window labels', type: 'toggle' };
+const SIDE: Field = { key: 'side', label: 'Camera side', type: 'select', options: [['left', 'Left'], ['right', 'Right']] };
+const ratio = (label: string, min: number, max: number): Field => ({ key: 'ratio', label, type: 'number', min, max });
+
+function framePreset(num: number[], preset: string, name: string, opts: {
+  wins: number; labels: string[]; srcs: string[]; extra?: Field[]; extraDefaults?: Record<string, unknown>; gap?: boolean; labelFields?: boolean;
+  margin?: number; sample?: Record<string, unknown>; more?: Partial<Template>;
+}): Template {
+  const fields: Field[] = [FRAME_STYLE, ...(opts.extra ?? []), MARGIN, ...(opts.gap === false ? [] : [GAP]),
+    ...(opts.labelFields === false ? [] : [SHOW_LABELS]), ...winFields(opts.wins, opts.labels, opts.srcs, opts.labelFields !== false)];
+  const defaults = { style: 'bold', margin: opts.margin ?? 40, gap: 24, showLabels: true, ...winDefaults(opts.wins, opts.labels, opts.srcs), ...(opts.extraDefaults ?? {}) };
+  return {
+    key: 'frame.' + preset, nums: num, name, category: 6, component: 'frame', preset, slot: 'frame',
+    fields, defaults, defaultTargets: STREAM, sampleData: { ...defaults, ...(opts.sample ?? {}) }, ...(opts.more ?? {}),
+  };
+}
+
+const scriptureFields: Field[] = [
+  { key: 'reference', label: 'Reference', type: 'text', max: 60, placeholder: 'John 3:16' },
+  { key: 'translation', label: 'Translation', type: 'text', max: 20 },
+  { key: 'text', label: 'Verse text (long passages split into pages)', type: 'textarea', rows: 6, max: 8000 },
+  { key: 'page', label: 'Page', type: 'number', min: 0 },
+];
+const JOHN316 = { reference: 'John 3:16', translation: 'KJV', text: 'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.', page: 0 };
+
+const FRAMES: Template[] = [
+  framePreset([76], 'full', 'Full Camera Frame', { wins: 1, labels: ['Live'], srcs: ['cam1'], gap: false, margin: 28,
+    extra: [{ key: 'logo', label: 'Show church logo', type: 'toggle' }], extraDefaults: { logo: true, showLabels: false } }),
+  framePreset([80], 'pip', 'Picture-in-Picture', { wins: 2, labels: ['Main', 'Camera 2'], srcs: ['cam1', 'cam2'], gap: false,
+    extra: [{ key: 'size', label: 'Small window size (% of width)', type: 'number', min: 15, max: 50 },
+      { key: 'corner', label: 'Small window corner', type: 'select', options: [['br', 'Bottom right'], ['bl', 'Bottom left'], ['tr', 'Top right'], ['tl', 'Top left']] }],
+    extraDefaults: { size: 28, corner: 'br' } }),
+  framePreset([81], 'dual', 'Dual Camera', { wins: 2, labels: ['Pulpit', 'Choir'], srcs: ['cam1', 'cam2'] }),
+  framePreset([83], 'split', 'Split-Screen Camera', { wins: 2, labels: ['Main camera', 'Wide shot'], srcs: ['cam1', 'cam2'],
+    extra: [ratio('First window width (%)', 30, 75)], extraDefaults: { ratio: 60 } }),
+  framePreset([82], 'triple', 'Triple Camera', { wins: 3, labels: ['Pulpit', 'Choir', 'Congregation'], srcs: ['cam1', 'cam2', 'cam3'] }),
+  framePreset([239], 'quad', 'Quad Multi-Camera', { wins: 4, labels: ['Camera 1', 'Camera 2', 'Camera 3', 'Camera 4'], srcs: ['cam1', 'cam2', 'cam3', 'cam4'] }),
+  framePreset([86, 26], 'camScripture', 'Camera + Scripture', { wins: 1, labels: ['Live'], srcs: ['cam1'], labelFields: false,
+    extra: [...scriptureFields, SIDE, ratio('Camera width (%)', 35, 75)], extraDefaults: { reference: '', translation: 'KJV', text: '', page: 0, side: 'left', ratio: 55 },
+    sample: JOHN316, more: { step: (d) => ({ field: 'page', max: pages(d.text, 220).length - 1 }), sources: ['bible'] } }),
+  framePreset([87], 'camLyrics', 'Camera + Lyrics', { wins: 1, labels: ['Worship'], srcs: ['cam1'], labelFields: false,
+    extra: [{ key: 'text', label: 'Lyrics (one line per line; NEXT moves down)', type: 'textarea', rows: 8, max: 6000 },
+      { key: 'line', label: 'Current line', type: 'number', min: 0 }, ratio('Camera height (%)', 50, 82)],
+    extraDefaults: { text: '', line: 0, ratio: 70 }, sample: { text: 'This is a sample first line of a song\nAnd this is the second sample line\nA third line follows here' },
+    more: { step: (d) => ({ field: 'line', max: Math.max(0, Math.ceil(lines(d.text).length / 2) - 1) }), sources: ['song'] } }),
+  framePreset([88], 'camPresentation', 'Camera + Presentation', { wins: 2, labels: ['Slides', 'Speaker'], srcs: ['slides', 'cam1'],
+    extra: [{ key: 'caption', label: 'Caption under the speaker', type: 'text', max: 60 }], extraDefaults: { caption: '' }, sample: { caption: 'Sunday Service' } }),
+  framePreset([89], 'interview', 'Interview / Testimony', { wins: 2, labels: ['', ''], srcs: ['cam1', 'cam2'], labelFields: false,
+    extra: [{ key: 'name1', label: 'Left person: name', type: 'text', max: 50 }, { key: 'title1', label: 'Left person: title', type: 'text', max: 60 },
+      { key: 'name2', label: 'Right person: name', type: 'text', max: 50 }, { key: 'title2', label: 'Right person: title', type: 'text', max: 60 }],
+    extraDefaults: { name1: '', title1: '', name2: '', title2: '' }, sample: { name1: 'Pastor (host)', title1: 'Throne of Grace', name2: 'Guest name', title2: 'Testimony' } }),
+  framePreset([90], 'videoCall', 'Guest Video Call', { wins: 2, labels: ['Guest', 'Throne of Grace'], srcs: ['guest', 'cam1'],
+    extra: [{ key: 'guestName', label: 'Guest name', type: 'text', max: 50 }, { key: 'guestPlace', label: 'Joining from (town, country)', type: 'text', max: 60 }],
+    extraDefaults: { guestName: '', guestPlace: '' }, sample: { guestName: 'Guest Minister', guestPlace: 'Lagos, Nigeria' } }),
+  framePreset([84, 85], 'vertical', 'Vertical Camera (9:16)', { wins: 1, labels: [''], srcs: ['cam1'], labelFields: false,
+    extra: [{ key: 'caption', label: 'Caption', type: 'text', max: 60 }], extraDefaults: { caption: '' }, sample: { caption: 'Live from Hessle' } }),
+  framePreset([91], 'border', 'Live Camera Border', { wins: 1, labels: [''], srcs: ['cam1'], labelFields: false, gap: false, margin: 18 }),
+  framePreset([92], 'corners', 'Transparent Camera Frame (corners)', { wins: 1, labels: [''], srcs: ['cam1'], labelFields: false, gap: false, margin: 48 }),
+  framePreset([240], 'camAnnouncement', 'Camera + Announcement', { wins: 1, labels: ['Live'], srcs: ['cam1'], labelFields: false,
+    extra: [{ key: 'kicker', label: 'Small heading', type: 'text', max: 40 }, { key: 'heading', label: 'Heading', type: 'text', max: 80 },
+      { key: 'body', label: 'Details', type: 'textarea', rows: 4, max: 400 }, { key: 'when', label: 'When', type: 'text', max: 60 }, SIDE, ratio('Camera width (%)', 35, 75)],
+    extraDefaults: { kicker: 'Announcement', heading: '', body: '', when: '', side: 'left', ratio: 58 },
+    sample: { heading: 'Workers’ meeting', body: 'All workers are invited straight after the service.', when: 'Sunday, after service' } }),
+  framePreset([241], 'camCountdown', 'Camera + Countdown', { wins: 1, labels: ['Live'], srcs: ['cam1'], labelFields: false,
+    extra: [{ key: 'label', label: 'Text', type: 'text', max: 50 }, { key: 'target', label: 'Counts down to', type: 'datetime', help: 'UK time' }, SIDE, ratio('Camera width (%)', 35, 75)],
+    extraDefaults: { label: 'Service starts in', target: '', side: 'left', ratio: 62 }, sample: { target: '2026-11-29T10:30' }, more: { sources: ['calendar'] } }),
+  framePreset([93], 'camLabels', 'Multi-Camera ID (labels only)', { wins: 4, labels: ['CAM 1', 'CAM 2', 'CAM 3', 'CAM 4'], srcs: ['cam1', 'cam2', 'cam3', 'cam4'],
+    extra: [{ key: 'layout', label: 'Labels for which layout', type: 'select', options: [['quad', 'Quad'], ['triple', 'Triple'], ['dual', 'Dual'], ['split', 'Split screen']] }],
+    extraDefaults: { layout: 'quad' } }),
+];
 
 const LIST: Template[] = [
   {
@@ -259,6 +345,7 @@ const LIST: Template[] = [
     defaultTargets: { obs: true, freeshow: true, stage: true },
     defaults: { label: 'Emergency', items: '', speed: 'slow' }, sampleData: { label: 'Emergency', items: 'Please remain seated and follow the ushers’ instructions', speed: 'slow' },
   }),
+  ...FRAMES,
 ];
 
 export const TEMPLATES: Record<string, Template> = Object.fromEntries(LIST.map((t) => [t.key, t]));

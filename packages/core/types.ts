@@ -89,7 +89,19 @@ export interface LinkSettings {
   ndiShow: boolean;
   /** the OBS source that carries FreeShow's NDI output */
   ndiSource: string;
+  /** camera frames: the link moves these OBS sources under the frame's windows (current program scene) */
+  camAuto?: boolean;
+  /** fill = cover the window (edges cropped), fit = whole picture inside the window */
+  camFit?: 'fill' | 'fit';
+  cam1?: string;
+  cam2?: string;
+  cam3?: string;
+  cam4?: string;
+  camSlides?: string;
+  camGuest?: string;
 }
+/** OBS source names used when the room has none saved yet. */
+export const CAM_DEFAULTS = { camAuto: false, camFit: 'fill', cam1: 'Camera 1', cam2: 'Camera 2', cam3: 'Camera 3', cam4: 'Camera 4', camSlides: 'Slides', camGuest: 'Guest' } as const;
 
 export interface State {
   v: 1;

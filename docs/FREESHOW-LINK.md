@@ -9,6 +9,10 @@ FreeShow (API, port 5506) --> FreeShow link program --> broadcast room --> OBS l
                                       +--> OBS WebSocket (port 4455): "FreeShow NDI" source on/off
 ```
 
+## Camera frames: moving OBS cameras (optional)
+
+With **Settings › Camera frames in OBS › Automatic placement** on, the link also moves the OBS camera sources under the windows of the camera frame on air (in the current program scene), hides the cameras that frame doesn't use, and puts Camera 1 back to full screen when no frame is on the stream. It re-applies the layout when another scene goes on air. With Automatic placement off (the default) it never touches the cameras. See `SETUP-OBS.md` › Camera frames.
+
 ## Safety (fail safe)
 - If FreeShow can't be reached, the API password is wrong, or FreeShow's answer isn't fully understood
   (for example after a FreeShow update), **nothing is put on air**. The control page says why.

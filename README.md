@@ -22,6 +22,10 @@ Calm mode). The guide for every Media team member is built in (Guide button), in
 `/control/guide.pdf` (signed in). Guide text lives in `packages/control/guide.ts`; after changing it run `npm run guide` and
 re-make the PDF (`public/guide.pdf`, printed from the Guide app).
 
+Camera frames (owner request, 27 Nov 2026): 17 frames in category 6 (#76, #80–93, #239–241), each with a Bold 3D and a Flat look,
+adjustable margins, gaps, ratios and window labels. Geometry: `packages/core/frames.ts` (also used for "OBS position" in the
+Editor and by the FreeShow link's automatic camera placement). OBS steps: `docs/SETUP-OBS.md` › Camera frames.
+
 FreeShow link (owner request, 23 Nov 2026): Scripture from FreeShow into the OBS lower third (#228), with Follow mode,
 Show/Hide, Prev/Next, and a switch for FreeShow's NDI picture in OBS. Guide: `docs/FREESHOW-LINK.md`. Program: `apps/link`.
 

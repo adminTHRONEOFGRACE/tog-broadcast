@@ -8,7 +8,8 @@ import { FREESHOW_ITEM } from '../core/room';
 import { isItem, makeItem, type Doc } from '../core/state';
 import { CATEGORIES, TEMPLATE_LIST, TEMPLATES, type Field } from '../core/templates';
 import { fmt, timerView } from '../core/timer';
-import { OUTPUT_LABEL, OUTPUTS, POS_LIMITS, type Item, type OutputId, type Pos } from '../core/types';
+import { CAM_DEFAULTS, OUTPUT_LABEL, OUTPUTS, POS_LIMITS, type Item, type OutputId, type Pos } from '../core/types';
+import { FRAME_SOURCES, obsPlacements } from '../core/frames';
 import { visibleOn } from '../core/state';
 import { Boot, Dock, Guide, Icon, Palette, palBuffer, prefersCalm, useLocal, Wallpaper, Win, type Cmd, type DockItem, type WinId, type WinState } from './os';
 
@@ -131,6 +132,62 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
       </div>
       </div>}
     </section>
+  );
+}
+
+
+/** Camera frames: where each camera goes in OBS (stage pixels, after any move/resize on the OBS screen). */
+function FramePositions({ it, draft, doc }: { it: Item; draft: Record<string, unknown>; doc: Doc }) {
+  const rows = obsPlacements(it.template.slice(6), draft, it.pos?.obs);
+  const link = { ...CAM_DEFAULTS, ...(doc.state.link ?? {}) } as Record<string, unknown>;
+  const srcName = (k: string) => String(link[k === 'slides' ? 'camSlides' : k === 'guest' ? 'camGuest' : k] || '');
+  const txt = (r: (typeof rows)[number]) => `X ${r.x}  Y ${r.y}  W ${r.w}  H ${r.h}`;
+  const all = rows.map((r) => `Window ${r.n} (${srcName(r.source) || r.source}): ${txt(r)}`).join('\n');
+  if (!rows.length) return null;
+  return (
+    <section class="obspos" aria-label="OBS position">
+      <div class="row" style="justify-content:space-between;gap:8px">
+        <b>OBS position</b>
+        <button class="btn sm" onClick={() => navigator.clipboard?.writeText(all)}>Copy all</button>
+      </div>
+      <p class="note" style="margin:6px 0 8px">
+        {link.camAuto ? 'The FreeShow link moves these cameras in OBS by itself when this frame is shown.' : 'Place each camera in OBS with these numbers (right-click the source › Transform › Edit Transform: Position, and Bounding Box size). Or switch on automatic placement in Settings.'}
+      </p>
+      <table>
+        <tbody>
+          {rows.map((r) => (
+            <tr>
+              <td><b>{r.n}</b> {FRAME_SOURCES.find(([k]) => k === r.source)?.[1]}<small>{srcName(r.source) ? ' · ' + srcName(r.source) : ''}</small></td>
+              <td class="mono">{txt(r)}</td>
+              <td><button class="btn sm ghost" onClick={() => navigator.clipboard?.writeText(txt(r))}>Copy</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+/** Settings › Camera frames: which OBS sources are the cameras, and whether the link moves them. */
+function CameraSettings({ doc, sync }: { doc: Doc; sync: Sync }) {
+  const link = { ...CAM_DEFAULTS, ...(doc.state.link ?? {}) } as Record<string, any>;
+  const set = (k: string, v: unknown) => sync.send({ t: 'patch', ops: [{ path: ['link', k], value: v, hlc: '' }] });
+  const names: [string, string][] = [['cam1', 'Camera 1'], ['cam2', 'Camera 2'], ['cam3', 'Camera 3'], ['cam4', 'Camera 4'], ['camSlides', 'Slides / FreeShow'], ['camGuest', 'Guest / video call']];
+  return (
+    <>
+      <h3>Camera frames in OBS</h3>
+      <p class="note">Camera frames have see-through windows. Type the name of each camera source exactly as it appears in OBS. With automatic placement on, the FreeShow link moves and sizes those sources under the windows in the scene that is on air, and hides the cameras a frame doesn't use. Put the overlay's Browser Source above the cameras.</p>
+      <div class="chips" style="margin:8px 0 12px">
+        <button class="chip" aria-pressed={!!link.camAuto} onClick={() => set('camAuto', !link.camAuto)}>Automatic placement: {link.camAuto ? 'On' : 'Off'}</button>
+        <button class="chip" aria-pressed={link.camFit === 'fill'} onClick={() => set('camFit', 'fill')}>Fill the window (crop edges)</button>
+        <button class="chip" aria-pressed={link.camFit === 'fit'} onClick={() => set('camFit', 'fit')}>Fit the whole picture</button>
+      </div>
+      <div class="grid2">
+        {names.map(([k, l]) => (
+          <label class="field"><span>{l}: OBS source name</span><input value={String(link[k] ?? '')} maxLength={80} placeholder="not used" onChange={(e) => set(k, e.currentTarget.value)} /></label>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -295,6 +352,8 @@ function Settings({ doc, sync, links, setLinks, log, close }: { doc: Doc; sync: 
       </div>
 
       <LinkToken />
+
+      <CameraSettings doc={doc} sync={sync} />
 
       <h3>Activity</h3>
       <ul class="log">{log.length ? log.slice(0, 60).map((e) => <li><time>{new Date(e.at).toLocaleTimeString('en-GB', { timeZone: 'Europe/London' })}</time>{e.who} {e.what}</li>) : <li>Nothing yet.</li>}</ul>
@@ -542,6 +601,7 @@ function App() {
                 {tpl.fields.map((f) => <FieldInput f={f} value={draft[f.key]} onInput={(v) => edit(f.key, v)} />)}
                 {it.template === 'bar.copyright' && !doc.state.settings.ccliLicence && <p class="note">Add the church's CCLI licence number in Settings so it shows on this bar.</p>}
                 {it.template.startsWith('timer.') && <p class="note">All speaker timers share the one Speaker timer window. Start, pause and add time there.</p>}
+                {tpl.component === 'frame' && <FramePositions it={it} draft={draft} doc={doc} />}
               </>
             ) : (
               <div class="empty hero">

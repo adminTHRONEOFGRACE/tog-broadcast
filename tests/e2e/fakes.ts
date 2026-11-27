@@ -19,6 +19,8 @@ Bun.serve({ port: 5506, async fetch(req) {
   return Response.json(answers[scenario]);
 } });
 const calls: unknown[] = [];
+const transforms: Record<string, unknown>[] = [];
+const CAMS: Record<string, number> = { 'Camera 1': 11, 'Camera 2': 12, 'Camera 3': 13, 'Camera 4': 14 };
 const salt = 'c2FsdA==', challenge = 'Y2hhbA==';
 Bun.serve({ port: 4455, fetch(req, srv) { return srv.upgrade(req) ? undefined : new Response('ws only', { status: 400 }); }, websocket: {
   open(ws) { ws.send(JSON.stringify({ op: 0, d: { obsWebSocketVersion: '5.5.0', rpcVersion: 1, authentication: { salt, challenge } } })); },
@@ -29,14 +31,23 @@ Bun.serve({ port: 4455, fetch(req, srv) { return srv.upgrade(req) ? undefined : 
     const { requestType: t, requestId, requestData: d } = m.d;
     const reply = (responseData: unknown, ok = true) => ws.send(JSON.stringify({ op: 7, d: { requestType: t, requestId, requestStatus: { result: ok, code: ok ? 100 : 600 }, responseData } }));
     if (t === 'GetSceneList') return reply({ scenes: [{ sceneName: 'Service' }, { sceneName: 'Worship' }] });
-    if (t === 'GetSceneItemId') return d.sceneName === 'Service' && d.sourceName === 'FreeShow NDI' ? reply({ sceneItemId: 7 }) : reply(null, false);
+    if (t === 'GetSceneItemId') {
+      if (d.sceneName === 'Service' && d.sourceName === 'FreeShow NDI') return reply({ sceneItemId: 7 });
+      if (d.sceneName === 'Service' && CAMS[d.sourceName]) return reply({ sceneItemId: CAMS[d.sourceName] });
+      return reply(null, false);
+    }
     if (t === 'SetSceneItemEnabled') { calls.push(d); return reply({}); }
+    // camera frames (automatic placement)
+    if (t === 'GetCurrentProgramScene') return reply({ currentProgramSceneName: 'Service', sceneName: 'Service' });
+    if (t === 'GetVideoSettings') return reply({ baseWidth: 1920, baseHeight: 1080, outputWidth: 1920, outputHeight: 1080 });
+    if (t === 'SetSceneItemTransform') { transforms.push({ id: d.sceneItemId, ...d.sceneItemTransform }); return reply({}); }
   },
 } });
 Bun.serve({ port: 5599, async fetch(req) {
   const u = new URL(req.url);
   if (u.pathname === '/set') { scenario = (await req.json()).scenario; return Response.json({ ok: true }); }
   if (u.pathname === '/obs') return Response.json(calls);
+  if (u.pathname === '/transforms') return Response.json(transforms);
   return new Response('?', { status: 404 });
 } });
 console.log('fakes ready');

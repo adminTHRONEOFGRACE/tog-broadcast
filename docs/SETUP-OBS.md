@@ -13,3 +13,13 @@ Hardware acceleration: OBS → **Settings** → **Advanced** → **Sources** →
 
 If a link stops working, someone made a new link in Settings. Copy the new one and paste it into the source's URL.
 To check performance, add `&debug=1` to the end of the link: an FPS counter and the safe-area guide appear.
+
+## Camera frames (#76–93, #239–241)
+
+Camera frames are graphics with see-through windows. The cameras stay in OBS, **under** the "TOG graphics" Browser Source.
+
+1. Add each camera to the scene as usual (Video Capture Device, NDI, etc.). Give them clear names, e.g. `Camera 1`, `Camera 2`, `Slides`, `Guest`.
+2. Keep "TOG graphics" at the top of the source list.
+3. **Automatic (recommended):** control page › **Settings** › **Camera frames in OBS**: type each source name exactly as in OBS, then switch **Automatic placement** on. The FreeShow link (see `FREESHOW-LINK.md`) needs the OBS WebSocket address and password. When a frame is shown, the link moves and sizes the cameras under the windows in the scene that is on air (it uses OBS's canvas size, so 1080p, 720p and 4K canvases all work) and hides the cameras the frame doesn't use. When no frame is on the OBS screen, Camera 1 goes back to full screen.
+4. **By hand:** pick the frame in the Editor; **OBS position** lists X, Y, width and height for each window. In OBS: right-click the camera › **Transform** › **Edit Transform** › Position X/Y; Bounding Box Type **Scale to outer bounds**; Bounding Box Size = width × height; tick **Crop to Bounding Box** (OBS 31+). Numbers are for a 1920×1080 canvas.
+5. **Fill or fit:** Settings › Camera frames › "Fill the window" crops the camera's edges to fill each window; "Fit the whole picture" shows all of it (with bars).

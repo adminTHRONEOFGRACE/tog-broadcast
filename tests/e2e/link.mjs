@@ -68,6 +68,33 @@ await c.waitForTimeout(1500);
 calls = await obsCalls();
 ok(calls.at(-1)?.sceneItemEnabled === false, 'NDI switch: OBS source turned off again');
 
+// Camera frames: automatic placement moves the OBS cameras under the windows.
+const transforms = async () => (await fetch('http://127.0.0.1:5599/transforms')).json();
+await c.click('section[aria-label="FreeShow link"] button:has-text("Hide")').catch(() => {});
+await c.click('.menubar button[aria-label="Settings"], button:has-text("Settings")').catch(() => {});
+const auto = c.locator('dialog button:has-text("Automatic placement")');
+if ((await auto.getAttribute('aria-pressed')) !== 'true') await auto.click();
+await c.click('dialog button:has-text("Done")');
+await c.fill('.search', 'Quad');
+await c.click('button.tpl:has-text("Quad Multi-Camera")');
+await c.click('.editor button.btn.show');
+await c.waitForTimeout(2000);
+let tf = await transforms();
+const quad = await c.$$eval('.obspos .mono', (els) => els.map((e) => e.textContent.trim()));
+const want = quad.map((q) => q.match(/-?\d+/g).map(Number));
+const placedOk = [11, 12, 13, 14].every((id, i) => {
+  const t = [...tf].reverse().find((x) => x.id === id);
+  return t && t.positionX === want[i][0] && t.positionY === want[i][1] && t.boundsWidth === want[i][2] && t.boundsHeight === want[i][3] && t.boundsType === 'OBS_BOUNDS_SCALE_OUTER';
+});
+ok(placedOk, 'Quad frame: the link put Camera 1–4 exactly under the 4 windows (same numbers as OBS position)');
+await c.click('.editor button.btn.hide');
+await c.waitForTimeout(2000);
+tf = await transforms();
+const last1 = [...tf].reverse().find((x) => x.id === 11);
+calls = await obsCalls();
+const hidden2 = [...calls].reverse().find((x) => x.sceneItemId === 12);
+ok(last1?.positionX === 0 && last1?.boundsWidth === 1920 && hidden2?.sceneItemEnabled === false, 'Frame hidden: Camera 1 back to full screen, the other cameras hidden');
+
 // Link program stops: the room takes the Scripture off.
 await set('john');
 await obs.waitForSelector('.lowerbox .tag:has-text("John 3:16")', { timeout: 5000 });

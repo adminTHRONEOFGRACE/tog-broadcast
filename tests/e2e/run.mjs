@@ -132,6 +132,20 @@ await stage.waitForSelector('.tbig.ph-warn5', { timeout: 2000 });
 ok(true, 'Taking 2 minutes off turns the timer amber (5-minute warning phase)');
 await control.click('.timer button:has-text("Pause")');
 
+// 7a. Camera frame: Quad shows on OBS with see-through windows and an opaque panel between them.
+await control.click('button.dk.danger');
+await control.fill('.search', 'Quad');
+await control.click('button.tpl:has-text("Quad Multi-Camera")');
+await control.click('.editor button.btn.show');
+await obs.waitForSelector('.frame.fp-quad', { timeout: 2000 });
+await obs.waitForTimeout(900);
+// window 1 centre ≈ (514, 284); the gap between the windows at x = 960
+const [win, gap, edge] = await alphaAt(obs, [[514, 284], [960, 540], [10, 540]]);
+ok(win === 0 && gap === 255 && edge === 255, `Quad frame: windows see-through, panel opaque (alpha ${win}/${gap}/${edge})`);
+ok((await control.locator('.obspos tr').count()) === 4, 'Editor shows OBS position for the 4 windows');
+await obs.screenshot({ path: `${SHOTS}/obs-quad-frame.png`, omitBackground: true });
+await control.click('.editor button.btn.hide');
+
 // 7. Control page screenshot for the report.
 await control.fill('.search', '');
 await control.waitForTimeout(600);
