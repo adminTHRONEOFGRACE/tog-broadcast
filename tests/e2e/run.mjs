@@ -132,6 +132,39 @@ await stage.waitForSelector('.tbig.ph-warn5', { timeout: 2000 });
 ok(true, 'Taking 2 minutes off turns the timer amber (5-minute warning phase)');
 await control.click('.timer button:has-text("Pause")');
 
+// 6b. Split editor: different graphics on OBS and FreeShow at the same time, swapped with one click.
+await control.click('button.dk.danger');
+await control.click('.splitbar button:has-text("Split editor")');
+await control.click('.pane.named >> nth=0');
+await control.fill('.search', 'Pastor');
+await control.click('button.tpl:has-text("Pastor")');
+await control.fill('#f-name', 'Split Pastor A');
+await control.click('.pane.named >> nth=0 >> .route button:has-text("OBS")');
+await control.click('.pane.named >> nth=1');
+await control.fill('.search', 'Sermon Title');
+await control.click('button.tpl:has-text("Sermon Title")');
+await control.fill('#b-f-title', 'Split Sermon B');
+await control.click('.pane.named >> nth=1 >> .route button:has-text("FreeShow")');
+await control.click('.splitbar button:has-text("Show A + B")');
+await obs.waitForSelector('.lt .name:has-text("Split Pastor A")', { timeout: 3000 });
+await fs.waitForSelector('.tl h2:has-text("Split Sermon B")', { timeout: 3000 });
+await obs.waitForTimeout(700);
+ok((await obs.locator('.tl').count()) === 0 && (await fs.locator('.lt').count()) === 0, 'Split editor: A on OBS only and B on FreeShow only, at the same time');
+await control.screenshot({ path: `${SHOTS}/control-split.png` });
+await control.click('.splitbar button:has-text("Swap screens")');
+await obs.waitForSelector('.tl h2:has-text("Split Sermon B")', { timeout: 3000 });
+await fs.waitForSelector('.lt .name:has-text("Split Pastor A")', { timeout: 3000 });
+await obs.waitForSelector('.lt', { state: 'detached', timeout: 3000 }); // old graphic finishes its exit animation
+await fs.waitForSelector('.tl', { state: 'detached', timeout: 3000 });
+ok(true, 'Swap screens: one click sends A to FreeShow and B to OBS');
+await control.click('.pane.named >> nth=0 >> .route button:has-text("Both")');
+await obs.waitForSelector('.lt .name:has-text("Split Pastor A")', { timeout: 3000 });
+await obs.waitForSelector('.tl', { state: 'detached', timeout: 3000 });
+ok((await fs.locator('.lt .name:has-text("Split Pastor A")').count()) === 1, 'Send to Both: A shows on both screens and replaces B in its place');
+await control.click('.splitbar button:has-text("Hide A + B")');
+await control.click('.splitbar button:has-text("Split editor")'); // back to one editor
+await control.waitForTimeout(300);
+
 // 7a. Camera frame: Quad shows on OBS with see-through windows and an opaque panel between them.
 await control.click('button.dk.danger');
 await control.fill('.search', 'Quad');

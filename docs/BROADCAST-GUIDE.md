@@ -23,6 +23,7 @@ The same guide is in Broadcast OS itself (the Guide button), where you can pick 
 - [Adding a graphic](#add) · Operator
 - [Showing and hiding](#show) · Operator
 - [Moving and resizing a graphic](#move) · Operator
+- [Split editor: different graphics on OBS and FreeShow](#split) · Operator
 - [The Rundown](#rundown) · Operator
 - [Song lyrics](#lyrics) · Worship & Scripture, Operator
 - [Bible verses](#scripture) · Worship & Scripture, Operator
@@ -136,6 +137,20 @@ Any graphic can be moved to another place on the screen, or made bigger or small
 - Reset puts it back where the design puts it.
 - When you have finished, press Hide (▴) on the Move and resize bar to fold it away, and Show (▾) to open it again. It stays the way you leave it.
 The new place is kept with that graphic in the Rundown, so it comes back in the same place next time you show it. Each graphic remembers its own place.
+
+<a id="split"></a>
+## Split editor: different graphics on OBS and FreeShow
+
+*For: Operator*
+
+Every graphic has a Send to switch: OBS (the live stream only), Both, or FreeShow (the projector only). One tap moves it; if it is already on screen it moves straight away and replaces whatever was in its place on the new screen. The OBS / FreeShow / Stage buttons underneath still work as before (Stage has no Send to option).
+
+To work on two graphics at once, tap Split editor at the top of the Editor. It opens two editors, A and B. The one with the gold edge is active: whatever you pick in Templates or the Rundown opens there. Tap the other one to make it active. In the Rundown, the graphics open in A and B carry an A or B badge.
+
+- Show A + B: both go on air together. Hide A + B: both come off.
+- A › OBS · B › FreeShow: one tap sends A to the stream only and B to the projector only (for example lyrics on the projector, a name strap on the stream).
+- Swap screens: A goes where B was and B where A was, on air straight away if they are showing.
+Each editor has its own Save and its own Update on air as I type. Move and resize is in the single editor (turn Split editor off). Split editor stays on or off on this device.
 
 <a id="rundown"></a>
 ## The Rundown

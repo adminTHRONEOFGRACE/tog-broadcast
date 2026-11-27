@@ -22,8 +22,9 @@ const label = (it: Item) => {
 };
 const initials = (e: string) => e.split(/[@.\s]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
-function FieldInput({ f, value, onInput }: { f: Field; value: unknown; onInput: (v: unknown) => void }) {
-  const id = 'f-' + f.key;
+function FieldInput({ f, value, onInput, prefix = '' }: { f: Field; value: unknown; onInput: (v: unknown) => void; prefix?: string }) {
+  // Pane B prefixes its ids, so the two editors never share a field id.
+  const id = prefix + 'f-' + f.key;
   const v = value ?? '';
   let input;
   if (f.type === 'textarea') input = <textarea id={id} rows={f.rows ?? 4} maxLength={f.max} placeholder={f.placeholder} value={String(v)} onInput={(e) => onInput(e.currentTarget.value)} />;
@@ -397,6 +398,88 @@ function Monitor({ o, doc, links, count, live, calm, clear }: { o: OutputId; doc
   );
 }
 
+/** One flick: send a graphic to OBS, to FreeShow, or to both (Stage keeps its own switch).
+ *  If the graphic is already on screen, it is taken again so it replaces whatever sits in its place on the new screen. */
+function RouteSwitch({ it, sync }: { it: Item; sync: Sync }) {
+  const cur = it.targets.obs && it.targets.freeshow ? 'both' : it.targets.obs ? 'obs' : it.targets.freeshow ? 'freeshow' : '';
+  const set = (r: 'obs' | 'freeshow' | 'both') => {
+    const obs = r !== 'freeshow', fs = r !== 'obs';
+    sync.send({ t: 'patch', ops: [{ path: ['items', it.id, 'targets', 'obs'], value: obs, hlc: '' }, { path: ['items', it.id, 'targets', 'freeshow'], value: fs, hlc: '' }] });
+    if (it.state === 'on') sync.send({ t: 'take', itemId: it.id });
+  };
+  const opt = (r: 'obs' | 'both' | 'freeshow', l: string, hint: string) => (
+    <button type="button" role="radio" aria-checked={cur === r} class={'seg' + (cur === r ? ' on' : '')} onClick={() => set(r)} title={hint}>{l}</button>
+  );
+  return (
+    <div class="route" role="radiogroup" aria-label="Send to">
+      <span class="routel">Send to</span>
+      {opt('obs', 'OBS', 'Live stream only')}
+      {opt('both', 'Both', 'Live stream and the projector')}
+      {opt('freeshow', 'FreeShow', 'Projector only')}
+    </div>
+  );
+}
+
+/** The editor for one graphic. In split mode there are two of these (A and B), each with its own draft. */
+function EditorPane({ it, doc, sync, links, name, active, onFocus, onTake, onHide, onStep, savers, compact }: {
+  it: Item | undefined; doc: Doc; sync: Sync; links: Links | null; name?: string; active?: boolean; onFocus?: () => void;
+  onTake: (id: string) => void; onHide: (id: string) => void; onStep: (id: string, dir: 1 | -1) => void;
+  savers: { current: Record<string, () => void> }; compact?: boolean;
+}) {
+  const tpl = it ? TEMPLATES[it.template] : undefined;
+  const [draft, setDraft] = useState<Record<string, unknown> | null>(null);
+  const [liveTyping, setLiveTyping] = useState(false);
+  // The editor works on a draft; it goes on air with Save (or as you type, if switched on).
+  useEffect(() => { setDraft(it ? { ...it.data } : null); }, [it?.id, it && JSON.stringify(it.data)]);
+  const saveData = (d = draft) => it && d && sync.send({ t: 'patch', ops: [{ path: ['items', it.id, 'data'], value: d, hlc: '' }] });
+  const dirty = !!(it && draft && JSON.stringify(draft) !== JSON.stringify(it.data));
+  // Show (from anywhere) saves this pane's unsaved edits first. Registered per render, removed when the pane changes item.
+  useEffect(() => {
+    if (!it) return;
+    const id = it.id;
+    const fn = () => { if (dirty) saveData(); };
+    savers.current[id] = fn;
+    return () => { if (savers.current[id] === fn) delete savers.current[id]; };
+  });
+  const edit = (k: string, v: unknown) => {
+    const d = { ...(draft ?? {}), [k]: v };
+    setDraft(d);
+    if (liveTyping) saveData(d);
+  };
+  return (
+    <div class={'pane' + (name ? ' named' : '') + (active ? ' active' : '')} onPointerDown={onFocus} onFocusCapture={onFocus} aria-label={name ? 'Editor ' + name : 'Edit'}>
+      {name && <div class="panetag"><b>{name}</b>{active ? <span>picks from Templates and Rundown</span> : <span>click to make active</span>}</div>}
+      {it && tpl && draft ? (
+        <>
+          <div class="editorhead">
+            <h3>{tpl.name}</h3>
+            <span class={'state ' + it.state}>{it.state === 'on' ? 'On screen' : 'Not showing'}</span>
+          </div>
+          <RouteSwitch it={it} sync={sync} />
+          <Targets it={it} sync={sync} />
+          <div class="actions">
+            <button class="btn show" onClick={() => onTake(it.id)} title="Show on the switched-on screens (Space)">SHOW</button>
+            <button class="btn hide" onClick={() => onHide(it.id)} title="Hide (Esc)">Hide</button>
+            {tpl.step && <><button class="btn" onClick={() => onStep(it.id, -1)} title="Previous (←)">◀ Prev</button><button class="btn" onClick={() => onStep(it.id, 1)} title="Next (→)">Next ▶</button></>}
+            <button class="btn" disabled={!dirty} onClick={() => saveData()}>{dirty ? 'Save changes' : 'Saved'}</button>
+          </div>
+          {!compact && <PositionPanel key={it.id} it={it} sync={sync} links={links} />}
+          <label class="row" style="margin-bottom:14px;gap:8px"><input type="checkbox" checked={liveTyping} onChange={(e) => setLiveTyping(e.currentTarget.checked)} style="width:22px;height:22px" />Update on air as I type</label>
+          {tpl.fields.map((f) => <FieldInput f={f} value={draft[f.key]} onInput={(v) => edit(f.key, v)} prefix={name === 'B' ? 'b-' : ''} />)}
+          {it.template === 'bar.copyright' && !doc.state.settings.ccliLicence && <p class="note">Add the church's CCLI licence number in Settings so it shows on this bar.</p>}
+          {it.template.startsWith('timer.') && <p class="note">All speaker timers share the one Speaker timer window. Start, pause and add time there.</p>}
+          {tpl.component === 'frame' && <FramePositions it={it} draft={draft} doc={doc} />}
+        </>
+      ) : (
+        <div class="empty hero">
+          <Icon n="editor" size={40} />
+          <p>{name ? `Pick a template or a Rundown item for ${name}.` : 'Pick a template to add it, or open an item from the Rundown.'}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function App() {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [status, setStatus] = useState<Status>('connecting');
@@ -405,9 +488,15 @@ function App() {
   const [linkSt, setLinkSt] = useState<LinkState>(null);
   const [links, setLinks] = useState<Links | null>(null);
   const [me, setMe] = useState('');
-  const [sel, setSel] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Record<string, unknown> | null>(null);
-  const [liveTyping, setLiveTyping] = useState(false);
+  const [selA, setSelA] = useState<string | null>(null);
+  const [selB, setSelB] = useState<string | null>(null);
+  // Split editor: two panes (A and B) side by side; Templates and Rundown load into the active one.
+  const [split, setSplit] = useLocal<boolean>('tog-bos-split', false);
+  const [active, setActive] = useState<'A' | 'B'>('A');
+  const paneB = split && active === 'B';
+  const sel = paneB ? selB : selA;
+  const setSel = (id: string | null) => (paneB ? setSelB : setSelA)(id);
+  const savers = useRef<Record<string, () => void>>({});
   const [find, setFind] = useState('');
   const [toast, setToast] = useState('');
   const [now, setNow] = useState(Date.now());
@@ -433,11 +522,10 @@ function App() {
   useEffect(() => { document.documentElement.classList.toggle('calm', calm); }, [calm]);
 
   const items = useMemo(() => (doc ? Object.values(doc.state.items).filter(isItem).sort((a, b) => a.order - b.order) : []), [doc]);
-  const it = sel && doc && isItem(doc.state.items[sel]) ? doc.state.items[sel] : undefined;
+  const itemOf = (id: string | null) => (id && doc && isItem(doc.state.items[id]) ? doc.state.items[id] : undefined);
+  const it = itemOf(sel);
+  const itA = itemOf(selA), itB = itemOf(selB);
   const tpl = it ? TEMPLATES[it.template] : undefined;
-
-  // The editor works on a draft; it goes on air with Save (or as you type, if switched on).
-  useEffect(() => { setDraft(it ? { ...it.data } : null); }, [sel, it && JSON.stringify(it.data)]);
 
   const add = (key: string) => {
     const id = newId();
@@ -446,23 +534,41 @@ function App() {
     if (sync.send({ t: 'patch', ops: [{ path: ['items', id], value: item, hlc: '' }] })) { setSel(id); openWin('editor', false); }
     else setToast('Not connected. Wait for “Online” and try again.');
   };
-  const saveData = (d = draft) => it && d && sync.send({ t: 'patch', ops: [{ path: ['items', it.id, 'data'], value: d, hlc: '' }] });
-  const edit = (k: string, v: unknown) => {
-    const d = { ...(draft ?? {}), [k]: v };
-    setDraft(d);
-    if (liveTyping) saveData(d);
-  };
-  const dirty = !!(it && draft && JSON.stringify(draft) !== JSON.stringify(it.data));
   const take = (id: string) => {
-    if (id === sel && dirty) saveData();
+    savers.current[id]?.(); // unsaved edits in an editor pane go on air with it
     sync.send({ t: 'take', itemId: id });
   };
   const hide = (id: string) => sync.send({ t: 'hide', itemId: id });
-  const step = (dir: 1 | -1) => it && sync.send({ t: 'step', itemId: it.id, dir });
+  const stepItem = (id: string, dir: 1 | -1) => sync.send({ t: 'step', itemId: id, dir });
+  const step = (dir: 1 | -1) => it && stepItem(it.id, dir);
   const remove = (id: string) => {
     if (!confirm('Delete this item from the list?')) return;
     sync.send({ t: 'patch', ops: [{ path: ['items', id], value: null, hlc: '' }] });
-    if (sel === id) setSel(null);
+    if (selA === id) setSelA(null);
+    if (selB === id) setSelB(null);
+  };
+  // Split editor actions
+  const both = [itA, itB].filter(Boolean) as Item[];
+  const takeBoth = () => both.forEach((x) => take(x.id));
+  const hideBoth = () => both.forEach((x) => hide(x.id));
+  /** A goes where B was going and B where A was going (OBS / FreeShow / Stage switches swap). */
+  const swapScreens = () => {
+    if (!itA || !itB) return;
+    const ops = OUTPUTS.flatMap((o) => [
+      { path: ['items', itA.id, 'targets', o], value: itB.targets[o], hlc: '' },
+      { path: ['items', itB.id, 'targets', o], value: itA.targets[o], hlc: '' },
+    ]);
+    sync.send({ t: 'patch', ops });
+    for (const x of [itA, itB]) if (x.state === 'on') sync.send({ t: 'take', itemId: x.id });
+  };
+  /** One click: A on the live stream only, B on the projector only. */
+  const aObsBFs = () => {
+    if (!itA || !itB) return;
+    sync.send({ t: 'patch', ops: [
+      { path: ['items', itA.id, 'targets', 'obs'], value: true, hlc: '' }, { path: ['items', itA.id, 'targets', 'freeshow'], value: false, hlc: '' },
+      { path: ['items', itB.id, 'targets', 'obs'], value: false, hlc: '' }, { path: ['items', itB.id, 'targets', 'freeshow'], value: true, hlc: '' },
+    ] });
+    for (const x of [itA, itB]) if (x.state === 'on') sync.send({ t: 'take', itemId: x.id });
   };
   const clear = (o: OutputId | 'all') => sync.send({ t: 'clear', output: o });
   const timer = (action: 'start' | 'pause' | 'reset' | 'add', value = 0) => sync.send({ t: 'timer', action, value });
@@ -582,34 +688,32 @@ function App() {
         </Win>
 
         <Win {...winProps('editor')} live={it?.state === 'on'} badge={it?.state === 'on' ? 'ON SCREEN' : undefined}>
-          <div class="editor" aria-label="Edit">
-            {it && tpl && draft ? (
-              <>
-                <div class="editorhead">
-                  <h3>{tpl.name}</h3>
-                  <span class={'state ' + it.state}>{it.state === 'on' ? 'On screen' : 'Not showing'}</span>
-                </div>
-                <Targets it={it} sync={sync} />
-                <div class="actions">
-                  <button class="btn show" onClick={() => take(it.id)} title="Show on the switched-on screens (Space)">SHOW</button>
-                  <button class="btn hide" onClick={() => hide(it.id)} title="Hide (Esc)">Hide</button>
-                  {tpl.step && <><button class="btn" onClick={() => step(-1)} title="Previous (←)">◀ Prev</button><button class="btn" onClick={() => step(1)} title="Next (→)">Next ▶</button></>}
-                  <button class="btn" disabled={!dirty} onClick={() => saveData()}>{dirty ? 'Save changes' : 'Saved'}</button>
-                </div>
-                <PositionPanel key={it.id} it={it} sync={sync} links={links} />
-                <label class="row" style="margin-bottom:14px;gap:8px"><input type="checkbox" checked={liveTyping} onChange={(e) => setLiveTyping(e.currentTarget.checked)} style="width:22px;height:22px" />Update on air as I type</label>
-                {tpl.fields.map((f) => <FieldInput f={f} value={draft[f.key]} onInput={(v) => edit(f.key, v)} />)}
-                {it.template === 'bar.copyright' && !doc.state.settings.ccliLicence && <p class="note">Add the church's CCLI licence number in Settings so it shows on this bar.</p>}
-                {it.template.startsWith('timer.') && <p class="note">All speaker timers share the one Speaker timer window. Start, pause and add time there.</p>}
-                {tpl.component === 'frame' && <FramePositions it={it} draft={draft} doc={doc} />}
-              </>
-            ) : (
-              <div class="empty hero">
-                <Icon n="editor" size={40} />
-                <p>Pick a template to add it, or open an item from the Rundown.</p>
-                <button class="btn" onClick={() => setPal(true)}><Icon n="search" size={18} />Search everything (Ctrl K)</button>
+          <div class={'editor' + (split ? ' split' : '')} aria-label="Edit">
+            <div class="splitbar">
+              <button class="chip" aria-pressed={split} onClick={() => { setSplit(!split); setActive('A'); }} title="Two editors side by side, for different graphics on OBS and FreeShow">
+                {split ? 'Split editor: On' : 'Split editor'}
+              </button>
+              {split && (
+                <>
+                  <button class="btn sm show" style="min-width:0" disabled={!both.length} onClick={takeBoth} title="Show A and B together">Show A + B</button>
+                  <button class="btn sm hide" disabled={!both.length} onClick={hideBoth}>Hide A + B</button>
+                  <button class="btn sm" disabled={!itA || !itB} onClick={aObsBFs} title="A to OBS only, B to FreeShow only">A › OBS · B › FreeShow</button>
+                  <button class="btn sm ghost" disabled={!itA || !itB} onClick={swapScreens} title="Swap the screens of A and B">⇄ Swap screens</button>
+                </>
+              )}
+            </div>
+            {split ? (
+              <div class="panes">
+                <EditorPane key={'A-' + (itA?.id ?? '')} it={itA} doc={doc} sync={sync} links={links} name="A" active={active === 'A'} onFocus={() => setActive('A')} onTake={take} onHide={hide} onStep={stepItem} savers={savers} compact />
+                <EditorPane key={'B-' + (itB?.id ?? '')} it={itB} doc={doc} sync={sync} links={links} name="B" active={active === 'B'} onFocus={() => setActive('B')} onTake={take} onHide={hide} onStep={stepItem} savers={savers} compact />
               </div>
+            ) : (
+              <>
+                <EditorPane key={'A-' + (itA?.id ?? '')} it={itA} doc={doc} sync={sync} links={links} onTake={take} onHide={hide} onStep={stepItem} savers={savers} />
+                {!itA && <div class="row" style="justify-content:center"><button class="btn" onClick={() => setPal(true)}><Icon n="search" size={18} />Search everything (Ctrl K)</button></div>}
+              </>
             )}
+            {split && <p class="note" style="margin-top:10px">Tip: use <b>Move and resize</b> with the split editor off. Each pane's <b>Send to</b> switch picks OBS, FreeShow or both.</p>}
           </div>
         </Win>
 
@@ -618,7 +722,7 @@ function App() {
           <ol class="items">
             {items.map((x, i) => (
               <li class={'spot' + (x.state === 'on' ? ' on' : '')} aria-current={x.id === sel}>
-                <button class="t" onClick={() => { setSel(x.id); openWin('editor', false); }}><span class="k">{i < 9 ? i + 1 : ''}</span><b>{label(x)}</b><span class={'state ' + x.state}>{x.state === 'on' ? 'On' : ''}</span></button>
+                <button class="t" onClick={() => { setSel(x.id); openWin('editor', false); }}><span class="k">{i < 9 ? i + 1 : ''}</span><b>{label(x)}</b>{split && x.id === selA && <span class="ab">A</span>}{split && x.id === selB && <span class="ab b">B</span>}<span class={'state ' + x.state}>{x.state === 'on' ? 'On' : ''}</span></button>
                 <div class="r">
                   <Targets it={x} sync={sync} small />
                   {x.state === 'on' ? <button class="btn sm hide" onClick={() => hide(x.id)}>Hide</button> : <button class="btn sm show" style="min-width:0;font-size:14px" onClick={() => take(x.id)}>Show</button>}

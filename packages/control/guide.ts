@@ -103,6 +103,17 @@ export const GUIDE: Section[] = [
     ],
   },
   {
+    id: 'split', title: 'Split editor: different graphics on OBS and FreeShow', tags: ['operator'],
+    body: [
+      'Every graphic has a Send to switch: OBS (the live stream only), Both, or FreeShow (the projector only). One tap moves it; if it is already on screen it moves straight away and replaces whatever was in its place on the new screen. The OBS / FreeShow / Stage buttons underneath still work as before (Stage has no Send to option).',
+      'To work on two graphics at once, tap Split editor at the top of the Editor. It opens two editors, A and B. The one with the gold edge is active: whatever you pick in Templates or the Rundown opens there. Tap the other one to make it active. In the Rundown, the graphics open in A and B carry an A or B badge.',
+      '- Show A + B: both go on air together. Hide A + B: both come off.',
+      '- A › OBS · B › FreeShow: one tap sends A to the stream only and B to the projector only (for example lyrics on the projector, a name strap on the stream).',
+      '- Swap screens: A goes where B was and B where A was, on air straight away if they are showing.',
+      'Each editor has its own Save and its own Update on air as I type. Move and resize is in the single editor (turn Split editor off). Split editor stays on or off on this device.',
+    ],
+  },
+  {
     id: 'rundown', title: 'The Rundown', tags: ['operator'],
     body: [
       'The Rundown lists every graphic prepared for the service, in order. A red row is on screen now.',
