@@ -9,7 +9,10 @@ import { SLOT_Z, OUTPUTS, type Item, type OutputId, type Pos } from '../core/typ
 import { render, TICKING, type Ctx } from './templates';
 
 const q = new URLSearchParams(location.search);
-const output = (location.pathname.split('/')[2] || 'obs') as OutputId;
+// /o/preview?out=obs|freeshow|stage: the control page's Preview. It has no key and no connection: it draws only what
+// the control page (same site, its parent window) posts to it, so nothing here can reach a live screen.
+const preview = location.pathname.split('/')[2] === 'preview';
+const output = (preview ? (OUTPUTS.includes(q.get('out') as OutputId) ? q.get('out') : 'obs') : location.pathname.split('/')[2] || 'obs') as OutputId;
 const key = q.get('k') || '';
 const debug = q.get('debug') === '1';
 const OUT_MS = 380;
@@ -100,7 +103,7 @@ function App() {
   const [status, setStatus] = useState<Status>('connecting');
   const [now, setNow] = useState(Date.now());
   const [sync] = useState(() =>
-    OUTPUTS.includes(output) && key
+    !preview && OUTPUTS.includes(output) && key
       ? new Sync({ role: 'display', output, key, cacheKey: 'tog-o-' + output, onChange: (d) => setDoc({ ...d }), onStatus: setStatus })
       : null,
   );
@@ -108,11 +111,24 @@ function App() {
   const items = useMemo(() => (doc ? visibleOn(doc.state, output) : []), [doc]);
   const leaving = useLeaving(items);
 
+  // Preview: take what the control page sends (same site, parent window only), and say when ready for it.
+  useEffect(() => {
+    if (!preview) return;
+    const on = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.source !== parent) return;
+      const m = e.data as { t?: string; state?: Doc['state'] };
+      if (m?.t === 'tog-preview' && m.state && typeof m.state === 'object') setDoc({ state: m.state, clocks: {} } as unknown as Doc);
+    };
+    addEventListener('message', on);
+    if (parent !== window) parent.postMessage({ t: 'tog-preview-ready' }, location.origin);
+    return () => removeEventListener('message', on);
+  }, []);
+
   // Redraw every second only while a clock or countdown is on air (idle pages cost no CPU).
   const ticking = items.some((i) => TICKING(i.template));
   useEffect(() => {
-    if (!ticking || !sync) return;
-    const id = setInterval(() => setNow(sync.now()), 250);
+    if (!ticking || (!sync && !preview)) return;
+    const id = setInterval(() => setNow(sync ? sync.now() : Date.now()), 250);
     return () => clearInterval(id);
   }, [ticking]);
 

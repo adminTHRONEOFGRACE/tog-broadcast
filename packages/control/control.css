@@ -313,3 +313,17 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .ltab.on{background:rgba(61,220,132,.18);border-color:var(--green2)}
 .ltab .lc{font:700 11px var(--head);background:var(--line2);border-radius:999px;padding:1px 7px}
 .linkbtn{background:none;border:0;padding:0;color:var(--gold2);font:inherit;text-decoration:underline;cursor:pointer}
+/* Preview (not on air) */
+.prevpad{cursor:default}
+.prevpad.opaque{background:#000}
+.pos.prev .poshead em{font-style:normal;color:var(--muted);font-weight:600}
+/* Windows moved and resized by hand (wide screens): the title bar drags, the corner grip resizes */
+.titlebar.grab{cursor:grab;touch-action:none;user-select:none}
+.win.dragging .titlebar.grab{cursor:grabbing}
+.win.free{display:flex;flex-direction:column;animation:none}
+.win.free .wbody{flex:1;min-height:0;overflow:auto;max-height:none!important;scrollbar-width:thin}
+.win.dragging{opacity:.92;box-shadow:0 0 0 2px var(--gold2),0 30px 80px -20px rgba(0,0,0,.8)}
+.wgrip{position:absolute;right:2px;bottom:2px;width:22px;height:22px;cursor:nwse-resize;touch-action:none;border-radius:0 0 var(--r) 0;
+  background:linear-gradient(135deg,transparent 50%,var(--line2) 50%,var(--line2) 58%,transparent 58%,transparent 70%,var(--line2) 70%,var(--line2) 78%,transparent 78%);z-index:3}
+.wgrip:hover{background-color:rgba(243,192,77,.15)}
+.wreset{margin-left:8px;width:30px;height:30px;padding:0;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--gold2);font-weight:800}

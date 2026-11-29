@@ -203,6 +203,52 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
 }
 
 
+/** Preview (not on air): the graphic as it will look, with the editor's unsaved words, on a private copy of a screen.
+ *  The picture is /o/preview, which has no key or connection and draws only what this page posts to it. */
+function PreviewPanel({ it, draft, doc, compact }: { it: Item; draft: Record<string, unknown>; doc: Doc; compact?: boolean }) {
+  const firstOn = OUTPUTS.find((o) => it.targets[o]) || 'obs';
+  const [screen, setScreen] = useState<OutputId>(firstOn);
+  const [withLive, setWithLive] = useLocal<boolean>('tog-bos-prev-live', false);
+  const [open, setOpen] = useLocal<boolean>('tog-bos-prev-open', true);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const send = () => {
+    const w = frame.current?.contentWindow;
+    if (!w) return;
+    const st = doc.state;
+    const items: Record<string, Item> = {};
+    if (withLive) for (const x of visibleOn(st, screen)) if (x.id !== it.id) items[x.id] = x;
+    items[it.id] = { ...it, data: draft, state: 'on', targets: { obs: true, freeshow: true, stage: true }, takenAt: Date.now() + 1 };
+    const cfg = st.outputs[screen];
+    const state = { ...st, items, outputs: { ...st.outputs, [screen]: { ...cfg, enabled: true, blackout: false } } };
+    w.postMessage({ t: 'tog-preview', state }, location.origin);
+  };
+  // Send on every change, and again whenever the preview page says it is ready (first load or reload).
+  useEffect(send, [draft, screen, withLive, doc, it]);
+  useEffect(() => {
+    const on = (e: MessageEvent) => { if (e.origin === location.origin && e.source === frame.current?.contentWindow && (e.data as { t?: string })?.t === 'tog-preview-ready') send(); };
+    addEventListener('message', on);
+    return () => removeEventListener('message', on);
+  });
+  return (
+    <section class={'pos prev' + (open ? ' open' : '')} aria-label="Preview, not on air">
+      <button type="button" class="poshead" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>Preview <em>· not on air{it.state === 'on' ? ' (this graphic is on screen now)' : ''}</em></span>
+        <span class="postog">{open ? 'Hide' : 'Show'}<i aria-hidden="true">{open ? '▴' : '▾'}</i></span>
+      </button>
+      {open && <div>
+        {!compact && <div class="row pos-screens" role="group" aria-label="Which screen to preview">
+          {OUTPUTS.map((o) => <button class={'btn sm' + (o === screen ? ' show' : '')} aria-pressed={o === screen} onClick={() => setScreen(o)}>{OUTPUT_LABEL[o]}</button>)}
+          <label class="row" style="gap:8px;margin-left:auto"><input type="checkbox" checked={withLive} onChange={(e) => setWithLive(e.currentTarget.checked)} style="width:22px;height:22px" />With what is on screen now</label>
+        </div>}
+        <div class={'pospad prevpad' + (screen === 'stage' ? ' opaque' : '')}>
+          <iframe ref={frame} src={'/o/preview?out=' + screen} title={'Preview on ' + OUTPUT_LABEL[screen]} tabIndex={-1} />
+        </div>
+        <p class="note" style="margin:6px 0 0">Shows your unsaved changes. Nothing goes on air until you press <b>SHOW</b>.</p>
+      </div>}
+    </section>
+  );
+}
+
 /** Camera frames: where each camera goes in OBS (stage pixels, after any move/resize on the OBS screen). */
 function FramePositions({ it, draft, doc }: { it: Item; draft: Record<string, unknown>; doc: Doc }) {
   const rows = obsPlacements(it.template.slice(6), draft, it.pos?.obs);
@@ -538,6 +584,7 @@ function EditorPane({ it, doc, sync, links, name, active, onFocus, onTake, onHid
             {tpl.step && <><button class="btn" onClick={() => onStep(it.id, -1)} title="Previous (←)">◀ Prev</button><button class="btn" onClick={() => onStep(it.id, 1)} title="Next (→)">Next ▶</button></>}
             <button class="btn" disabled={!dirty} onClick={() => saveData()}>{dirty ? 'Save changes' : 'Saved'}</button>
           </div>
+          <PreviewPanel key={'prev-' + it.id} it={it} draft={draft} doc={doc} compact={compact} />
           {!compact && <PositionPanel key={it.id} it={it} sync={sync} links={links} />}
           <label class="row" style="margin-bottom:14px;gap:8px"><input type="checkbox" checked={liveTyping} onChange={(e) => setLiveTyping(e.currentTarget.checked)} style="width:22px;height:22px" />Update on air as I type</label>
           {tpl.fields.map((f) => <FieldInput f={f} value={draft[f.key]} onInput={(v) => edit(f.key, v)} prefix={name === 'B' ? 'b-' : ''} />)}
@@ -626,7 +673,14 @@ function App() {
   const reuse = (sh: Shot, show = false) => {
     if (!TEMPLATES[sh.template]) { setToast('That template is no longer available.'); return; }
     const same = items.find((x) => shotKey(x.template, x.data as Record<string, unknown>) === sh.k);
-    if (same) { setSel(same.id); openWin('editor', false); if (show) take(same.id); setToast(show ? 'Shown again from the Rundown.' : 'Already in the Rundown: opened in the Editor.'); return; }
+    if (same) {
+      // Back to the words it last had on screen, ready to edit (only if it changed since).
+      if (!show && JSON.stringify(same.data) !== JSON.stringify(sh.data)) sync.send({ t: 'patch', ops: [{ path: ['items', same.id, 'data'], value: sh.data, hlc: '' }] });
+      setSel(same.id); openWin('editor');
+      if (show) take(same.id);
+      setToast(show ? 'Shown again from the Rundown.' : 'Opened in the Editor with its last words. Check the Preview, then press SHOW.');
+      return;
+    }
     const id = newId();
     const order = items.length ? items[items.length - 1].order + 1 : 1;
     const item = makeItem(sh.template, id, me, order, sh.data);
@@ -636,9 +690,9 @@ function App() {
     if (sh.pos && Object.keys(sh.pos).length) ops.push({ path: ['items', id, 'pos'], value: sh.pos, hlc: '' });
     if (sh.parts && Object.keys(sh.parts).length) ops.push({ path: ['items', id, 'parts'], value: sh.parts, hlc: '' });
     if (ops.length) sync.send({ t: 'patch', ops });
-    setSel(id); openWin('editor', false);
+    setSel(id); openWin('editor');
     if (show) sync.send({ t: 'take', itemId: id });
-    setToast(show ? 'Added back to the Rundown and shown.' : 'Added back to the Rundown.');
+    setToast(show ? 'Added back to the Rundown and shown.' : 'Opened in the Editor with its last words. Check the Preview, then press SHOW.');
   };
   const forget = (k: string) => setShown(shown.filter((y) => y.k !== k));
 
@@ -741,6 +795,7 @@ function App() {
     { id: 't-plus', label: 'Timer +1 minute', hint: 'Timer', icon: 'timer', run: () => timer('add', 60_000) },
     { id: 't-minus', label: 'Timer −1 minute', hint: 'Timer', icon: 'timer', run: () => timer('add', -60_000) },
     { id: 't-reset', label: 'Reset the speaker timer', hint: 'Timer', icon: 'timer', run: () => timer('reset') },
+    { id: 'layout', label: 'Reset window layout', hint: 'Put every moved or resized window back', icon: 'screens', keywords: 'windows move resize arrange', run: () => setWins({ ...wins, geo: {} }) },
     { id: 'guide', label: 'Open the guide', hint: 'Help', icon: 'guide', keywords: 'help how', run: openGuide },
     { id: 'settings', label: 'Settings', hint: 'Links, church details, screens', icon: 'settings', run: openSettings },
     { id: 'calm', label: calm ? 'Turn effects back on' : 'Calm mode (no moving background)', hint: 'Display', icon: 'sparkle', run: () => setCalm(!calm) },
@@ -776,6 +831,7 @@ function App() {
           <span class="who" aria-label="Who is signed in">{presence.controls.map((c) => <span class="av" title={c}>{initials(c)}</span>)}</span>
           <button class="mbtn" onClick={() => setPal(true)} aria-label="Search (Ctrl K)"><Icon n="search" size={18} /><span class="hide-s">Search</span><kbd class="hide-s">⌘K</kbd></button>
           <button class="mbtn" aria-pressed={calm} onClick={() => setCalm(!calm)} aria-label={calm ? 'Calm mode is on: turn effects back on' : 'Calm mode: turn off the moving background'} title="Calm mode"><Icon n="sparkle" size={18} /></button>
+          {Object.keys(wins.geo ?? {}).length > 0 && <button class="mbtn" onClick={() => setWins({ ...wins, geo: {} })} title="Put every window back in its place" aria-label="Reset window layout"><Icon n="screens" size={18} /><span class="hide-s">Reset layout</span></button>}
           <button class="mbtn" onClick={openGuide} aria-label="Guide"><Icon n="guide" size={18} /><span class="hide-s">Guide</span></button>
           <button class="mbtn" onClick={openSettings} aria-label="Settings"><Icon n="settings" size={18} /><span class="hide-s">Settings</span></button>
         </span>
@@ -810,7 +866,7 @@ function App() {
             </ol>
           </>}
           {ltab === 'shown' && <>
-            <p class="note" style="margin:0 0 8px">Every graphic shown while this page was open, newest first, with its words, screens and place. <b>Use again</b> puts it back in the Rundown (or opens it if it is still there). Kept on this device.</p>
+            <p class="note" style="margin:0 0 8px">Every graphic shown while this page was open, newest first, with its words, screens and place. <b>Use again</b> opens it in the Editor with its last words, so you can change and preview it before pressing SHOW. Kept on this device.</p>
             {shown.length > 6 && <input class="search" type="search" placeholder="Find a graphic shown before" value={findShown} onInput={(e) => setFindShown(e.currentTarget.value)} aria-label="Find a graphic shown before" />}
             {shown.length === 0 && <p class="empty">Nothing shown yet. Graphics appear here once they have been on screen.</p>}
             <ol class="items">
@@ -822,7 +878,7 @@ function App() {
                     <div class="r">
                       <small class="muted">{ago(sh.at, now)}{inRundown ? ' · in Rundown' : ''}</small>
                       <button class="btn sm" onClick={() => reuse(sh)}>Use again</button>
-                      <button class="btn sm show" style="min-width:0;font-size:14px" onClick={() => reuse(sh, true)}>Show</button>
+                      <button class="btn sm show" style="min-width:0;font-size:14px" onClick={() => reuse(sh, true)} title="Put it back and show it straight away, without editing">Show now</button>
                       <button class="btn sm ghost" onClick={() => forget(sh.k)} aria-label={'Remove ' + sh.name + ' from Shown before'}>✕</button>
                     </div>
                   </li>

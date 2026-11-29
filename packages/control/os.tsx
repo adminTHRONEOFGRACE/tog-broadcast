@@ -124,18 +124,70 @@ export function Boot() {
 
 // ---------------------------------------------------------------- windows
 export type WinId = 'screens' | 'templates' | 'editor' | 'rundown' | 'timer' | 'freeshow';
-export interface WinState { closed: WinId[]; folded: WinId[]; max: WinId | null }
+/** A window moved or resized by hand: desk pixels. */
+export interface Geo { x: number; y: number; w: number; h: number }
+export interface WinState { closed: WinId[]; folded: WinId[]; max: WinId | null; geo?: Partial<Record<WinId, Geo>>; front?: WinId[] }
+/** Windows move and resize freely on wide screens only; phones and narrow windows keep the tidy column. */
+export const FREE_MIN_WIDTH = 900;
+const MIN_W = 280, MIN_H = 140;
 
 export function Win({ id, title, icon, state, setState, children, live, badge }: {
   id: WinId; title: string; icon: string; state: WinState; setState: (s: WinState) => void; children: ComponentChildren; live?: boolean; badge?: string;
 }) {
+  const ref = useRef<HTMLElement>(null);
+  const [drag, setDrag] = useState<Geo | null>(null); // while moving or resizing, before it is saved
+  const op = useRef<{ kind: 'move' | 'size'; x0: number; y0: number; from: Geo; max: number } | null>(null);
   if (state.closed.includes(id)) return null;
   const folded = state.folded.includes(id);
   const max = state.max === id;
   const toggle = (list: WinId[]) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  const wide = typeof innerWidth === 'number' && innerWidth >= FREE_MIN_WIDTH;
+  const geo = drag ?? state.geo?.[id];
+  const free = !!geo && wide && !max;
+  const z = 2 + Math.max(0, (state.front ?? []).indexOf(id));
+
+  /** Where the window is now on the desk (its grid place, if it has not been moved yet). */
+  const here = (): Geo | null => {
+    const el = ref.current, desk = el?.parentElement;
+    if (!el || !desk) return null;
+    const a = el.getBoundingClientRect(), d = desk.getBoundingClientRect();
+    return { x: Math.round(a.left - d.left), y: Math.round(a.top - d.top), w: Math.round(a.width), h: Math.round(a.height) };
+  };
+  const start = (kind: 'move' | 'size') => (e: PointerEvent) => {
+    if (!wide || max || e.button !== 0) return;
+    if (kind === 'move' && (e.target as HTMLElement).closest('button,input,select,a')) return;
+    const from = geo ?? here();
+    if (!from) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    op.current = { kind, x0: e.clientX, y0: e.clientY, from, max: (ref.current?.parentElement?.clientWidth ?? 1920) };
+    setDrag(from);
+  };
+  const move = (e: PointerEvent) => {
+    const o = op.current;
+    if (!o) return;
+    const dx = e.clientX - o.x0, dy = e.clientY - o.y0, f = o.from;
+    setDrag(o.kind === 'move'
+      ? { ...f, x: Math.round(Math.min(o.max - 120, Math.max(0, f.x + dx))), y: Math.round(Math.max(0, f.y + dy)) }
+      : { ...f, w: Math.round(Math.min(o.max - f.x, Math.max(MIN_W, f.w + dx))), h: Math.round(Math.max(MIN_H, f.h + dy)) });
+  };
+  const end = () => {
+    const o = op.current;
+    op.current = null;
+    if (!o || !drag) { setDrag(null); return; }
+    const moved = drag.x !== o.from.x || drag.y !== o.from.y || drag.w !== o.from.w || drag.h !== o.from.h;
+    if (moved || state.geo?.[id]) setState({ ...state, geo: { ...(state.geo ?? {}), [id]: drag }, front: [...(state.front ?? []).filter((x) => x !== id), id] });
+    setDrag(null);
+  };
+  const reset = () => { const g = { ...(state.geo ?? {}) }; delete g[id]; setState({ ...state, geo: g }); };
+  const style = free ? `position:absolute;left:${geo!.x}px;top:${geo!.y}px;width:${geo!.w}px;${folded ? '' : `height:${geo!.h}px;`}z-index:${z};margin:0` : '';
+
   return (
-    <section id={'win-' + id} class={'win w-' + id + (folded ? ' folded' : '') + (max ? ' max' : '') + (live ? ' live' : '')} aria-labelledby={'wt-' + id}>
-      <header class="titlebar">
+    <section ref={ref} id={'win-' + id} class={'win w-' + id + (folded ? ' folded' : '') + (max ? ' max' : '') + (live ? ' live' : '') + (free ? ' free' : '') + (drag ? ' dragging' : '')} style={style} aria-labelledby={'wt-' + id}
+      onPointerDown={() => { if (free && (state.front ?? []).slice(-1)[0] !== id) setState({ ...state, front: [...(state.front ?? []).filter((x) => x !== id), id] }); }}>
+      <header class={'titlebar' + (wide && !max ? ' grab' : '')} onPointerDown={start('move')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+        onDblClick={(e) => { if (!(e.target as HTMLElement).closest('button') && state.geo?.[id]) reset(); }}
+        title={wide && !max ? 'Drag to move · double-click to put it back' : undefined}>
         <span class="lights">
           <button type="button" class="l-close" aria-label={`Close the ${title} window (bring it back from the dock)`} onClick={() => setState({ ...state, closed: [...state.closed, id], max: max ? null : state.max })} />
           <button type="button" class="l-fold" aria-label={folded ? `Unfold ${title}` : `Fold ${title}`} aria-pressed={folded} onClick={() => setState({ ...state, folded: toggle(state.folded) })} />
@@ -143,8 +195,10 @@ export function Win({ id, title, icon, state, setState, children, live, badge }:
         </span>
         <h2 id={'wt-' + id}><Icon n={icon} size={16} />{title}</h2>
         {badge && <span class="wbadge">{badge}</span>}
+        {state.geo?.[id] && wide && !max && <button type="button" class="wreset" onClick={reset} title="Put this window back in its place" aria-label={`Put ${title} back in its place`}>↺</button>}
       </header>
       {!folded && <div class="wbody">{children}</div>}
+      {wide && !max && !folded && <span class="wgrip" aria-hidden="true" title="Drag to resize" onPointerDown={start('size')} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />}
     </section>
   );
 }
