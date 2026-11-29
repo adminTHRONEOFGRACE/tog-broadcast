@@ -78,6 +78,7 @@ Broadcast OS looks like the inside of a computer:
 
 - The menu bar (top): ON AIR light, connection, number of screens connected, the UK time, who else is signed in, Search, Guide and Settings.
 - Windows: Screens (live previews), Templates & Rundown, Editor, Speaker timer and FreeShow Scripture. Each window has three dots: red closes it, yellow folds it, green makes it fill the screen (press again to go back).
+- On a laptop or desktop, drag a window by its title bar to move it, and drag its bottom-right corner to resize it. Each window remembers its place on this device. Double-click the title bar (or ↺) to put one back; Reset layout (top bar) puts them all back.
 - The dock (bottom): one button per window. Tap a button to bring its window back or jump to it. CLEAR ALL is the red button at the end.
 - Search (Ctrl K, or ⌘K on a Mac): type anything, such as a template name, an item, “clear”, “timer” or “guide”, and press Enter.
 On a phone or small tablet the windows sit one under another; scroll to move between them.
@@ -106,7 +107,8 @@ Each screen in the Screens window shows its own count. A glowing moving border m
 1. In Templates, find the graphic: scroll the groups, or type its name or number in the search box (for example “pastor”, “lyrics” or “116”).
 2. Tap it. It is added to the Rundown and opens in the Editor.
 3. Fill in the boxes (name, title, verse, and so on).
-4. Press Save changes.
+4. Check it in the Preview under the buttons: it shows your changes, saved or not, on a private copy of the screen (pick OBS, FreeShow or Stage; tick “With what is on screen now” to see it over the live graphics).
+5. Press Save changes.
 Nothing goes on air until you press SHOW. You can prepare all of a service’s graphics before it starts.
 
 <a id="show"></a>
@@ -165,7 +167,7 @@ The Rundown lists every graphic prepared for the service, in order. A red row is
 - Show / Hide on the row works without opening it.
 - ✕ deletes it from the list (it asks first).
 - On a laptop, keys 1 to 9 pick the first nine rows.
-- Shown before lists every graphic that has been on screen (newest first), with its words, screens and place, even after it was deleted from the Rundown. Use again puts it back in the Rundown (or opens it if it is still there); Show puts it back and shows it straight away. The list is kept on this device; ✕ removes one, Clear list removes all.
+- Shown before lists every graphic that has been on screen (newest first), with its words, screens and place, even after it was deleted from the Rundown. Use again opens it in the Editor with its last words, so you can change it and check the Preview before pressing SHOW; Show now puts it back and shows it straight away. The list is kept on this device; ✕ removes one, Clear list removes all.
 
 <a id="lyrics"></a>
 ## Song lyrics

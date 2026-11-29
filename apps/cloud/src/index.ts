@@ -65,7 +65,8 @@ export default {
     // ---- overlay pages: no sign-in; the key is checked when the page connects
     const o = /^\/o\/([a-z]+)\/?$/.exec(p);
     if (o) {
-      if (!OUTPUTS.includes(o[1] as OutputId)) return new Response('Not found', { status: 404, headers: SECURITY });
+      // /o/preview is the control page's Preview: no key, no connection; it only draws what its parent page posts.
+      if (!OUTPUTS.includes(o[1] as OutputId) && o[1] !== 'preview') return new Response('Not found', { status: 404, headers: SECURITY });
       return page(env, req, 'o.html', CSP_DISPLAY);
     }
 
