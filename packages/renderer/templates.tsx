@@ -35,7 +35,7 @@ function useFit(deps: unknown[], min = 28) {
 }
 
 const Swoosh = () => (
-  <svg class="swoosh" viewBox="0 0 600 22" preserveAspectRatio="none" aria-hidden="true">
+  <svg class="swoosh" data-part="swoosh" viewBox="0 0 600 22" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 4 C160 22 380 22 600 2 L600 9 C380 26 160 26 0 12Z" fill="var(--red)" />
     <path d="M0 0 C170 14 390 14 600 0 L600 4 C390 18 170 18 0 6Z" fill="var(--navy)" />
   </svg>
@@ -45,9 +45,9 @@ function LowerThird({ d }: { d: D }) {
   const role = [s(d.title), s(d.department)].filter(Boolean);
   return (
     <div class={'lt ' + (d.align || 'left')}>
-      <div class="slab sweep"><div class="name txt">{s(d.name) || ' '}</div></div>
+      <div class="slab sweep" data-part="name"><div class="name txt">{s(d.name) || ' '}</div></div>
       {role.length > 0 && (
-        <div class="role txt">{role[0]}{role[1] && <> · <b>{role[1]}</b></>}</div>
+        <div class="role txt" data-part="role">{role[0]}{role[1] && <> · <b>{role[1]}</b></>}</div>
       )}
       <Swoosh />
     </div>
@@ -76,8 +76,8 @@ function ScriptureLower({ d }: { d: D }) {
   return (
     <div class="lowerbox">
       <div class="card sweep">
-        <span class="tag">{s(d.reference)}{d.translation ? ' · ' + s(d.translation) : ''}</span>
-        <div class="vs txt" ref={ref}>{pg[i]}</div>
+        <span class="tag" data-part="ref">{s(d.reference)}{d.translation ? ' · ' + s(d.translation) : ''}</span>
+        <div class="vs txt" ref={ref} data-part="text">{pg[i]}</div>
       </div>
     </div>
   );
@@ -89,9 +89,9 @@ function ScriptureFull({ d }: { d: D }) {
   const ref = useFit([pg[i]], 34);
   return (
     <div class="full">
-      <div class="ref">{s(d.reference)}{d.translation ? ' · ' + s(d.translation) : ''}</div>
-      <div class="body txt" ref={ref}>{pg[i]}</div>
-      {pg.length > 1 && <div class="pg">{i + 1} / {pg.length}</div>}
+      <div class="ref" data-part="ref">{s(d.reference)}{d.translation ? ' · ' + s(d.translation) : ''}</div>
+      <div class="body txt" ref={ref} data-part="text">{pg[i]}</div>
+      {pg.length > 1 && <div class="pg" data-part="page">{i + 1} / {pg.length}</div>}
     </div>
   );
 }
@@ -99,10 +99,10 @@ function ScriptureFull({ d }: { d: D }) {
 function SermonTitle({ d }: { d: D }) {
   return (
     <div class="tl">
-      {d.kicker && <div class="kick">{s(d.kicker)}</div>}
+      {d.kicker && <div class="kick" data-part="kicker">{s(d.kicker)}</div>}
       <div class="slab sweep">
-        <h2 class="txt">{s(d.title)}</h2>
-        {d.subtitle && <div class="sub">{s(d.subtitle)}</div>}
+        <h2 class="txt" data-part="title">{s(d.title)}</h2>
+        {d.subtitle && <div class="sub" data-part="subtitle">{s(d.subtitle)}</div>}
       </div>
       <Swoosh />
     </div>
@@ -112,11 +112,11 @@ function SermonTitle({ d }: { d: D }) {
 function Announcement({ d }: { d: D }) {
   return (
     <div class="full">
-      {d.kicker && <div class="kick">{s(d.kicker)}</div>}
-      <h1 class="txt">{s(d.heading)}</h1>
-      {d.body && <p>{s(d.body)}</p>}
+      {d.kicker && <div class="kick" data-part="kicker">{s(d.kicker)}</div>}
+      <h1 class="txt" data-part="heading">{s(d.heading)}</h1>
+      {d.body && <p data-part="body">{s(d.body)}</p>}
       {(d.when || d.where) && (
-        <div class="meta">{d.when && <span>{s(d.when)}</span>}{d.where && <span>{s(d.where)}</span>}</div>
+        <div class="meta" data-part="meta">{d.when && <span>{s(d.when)}</span>}{d.where && <span>{s(d.where)}</span>}</div>
       )}
     </div>
   );
@@ -141,8 +141,8 @@ function Copyright({ d, c }: { d: D; c: Ctx }) {
   const lic = c.state.settings.ccliLicence;
   return (
     <div class="cbar">
-      <span><b>{s(d.song)}</b>{d.writers ? ' · ' + s(d.writers) : ''}{d.copyright ? ' · ' + s(d.copyright) : ''}</span>
-      <span>{d.ccliSong ? `CCLI Song # ${s(d.ccliSong)} · ` : ''}{lic ? `CCLI Licence # ${lic}` : ''}</span>
+      <span data-part="song"><b>{s(d.song)}</b>{d.writers ? ' · ' + s(d.writers) : ''}{d.copyright ? ' · ' + s(d.copyright) : ''}</span>
+      <span data-part="licence">{d.ccliSong ? `CCLI Song # ${s(d.ccliSong)} · ` : ''}{lic ? `CCLI Licence # ${lic}` : ''}</span>
     </div>
   );
 }
@@ -153,8 +153,8 @@ function Countdown({ d, c }: { d: D; c: Ctx }) {
   const text = !Number.isFinite(left) ? '--:--' : left <= 0 ? 'Now' : fmt(left);
   return (
     <div class="cd">
-      <div class="l txt">{s(d.label)}</div>
-      <div class="n">{text}</div>
+      <div class="l txt" data-part="label">{s(d.label)}</div>
+      <div class="n" data-part="number">{text}</div>
     </div>
   );
 }
@@ -174,8 +174,8 @@ function Ticker({ d, preset = 'news', now = Date.now() }: { d: D; preset?: strin
   const run = items.map((t) => <span>{t}</span>);
   return (
     <div class={'ticker tk-' + preset + (SCROLLS.has(preset) ? ' scroll' : '')}>
-      {d.label && <div class="tag">{preset === 'emergency' && <i class="dot" />}{s(d.label)}{preset === 'daily' && <small> · {ukDay(now)}</small>}</div>}
-      <div class="track"><div class="tick-run" style={`animation-duration:${dur.toFixed(1)}s`}>{run}{run}</div></div>
+      {d.label && <div class="tag" data-part="label">{preset === 'emergency' && <i class="dot" />}{s(d.label)}{preset === 'daily' && <small> · {ukDay(now)}</small>}</div>}
+      <div class="track" data-part="text"><div class="tick-run" style={`animation-duration:${dur.toFixed(1)}s`}>{run}{run}</div></div>
     </div>
   );
 }
@@ -221,9 +221,9 @@ function Timer({ d, c, it }: { d: D; c: Ctx; it: Item }) {
   if (big) {
     return (
       <div class={'tbig ph-' + ph + silent} data-item={it.id}>
-        <div class="lab">{label}</div>
-        <div class={'num' + (ph === 'over' ? ' over-flash' : '')}>{num}</div>
-        {(note || view === 'remaining') && <div class="note">{note || 'remaining'}</div>}
+        <div class="lab" data-part="label">{label}</div>
+        <div class={'num' + (ph === 'over' ? ' over-flash' : '')} data-part="number">{num}</div>
+        {(note || view === 'remaining') && <div class="note" data-part="note">{note || 'remaining'}</div>}
       </div>
     );
   }

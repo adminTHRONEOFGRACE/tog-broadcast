@@ -44,9 +44,25 @@ function useLeaving(items: Item[]) {
 
 /** One graphic. A hand-set position (moved and resized on the control page) is a transform on the wrapper, so it
  *  stays within Lite mode. Resizing grows from the graphic's own centre, measured from its layout box. */
-function Placed({ pos, z, out, template, children }: { pos?: Pos; z: number; out: boolean; template: string; children: preact.ComponentChildren }) {
+function Placed({ id, pos, parts, z, out, template, children }: { id: string; pos?: Pos; parts?: Record<string, Pos>; z: number; out: boolean; template: string; children: preact.ComponentChildren }) {
   const ref = useRef<HTMLDivElement>(null);
   const moved = !!pos && (pos.x !== 0 || pos.y !== 0 || pos.s !== 1);
+  // Parts moved on their own (name, title, time…): a transform on each data-part element, growing from its own centre.
+  // A box that clips its contents (overflow hidden) is opened so a moved part is not cut off; its light sweep is paused.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.querySelectorAll('.pm-open').forEach((n) => n.classList.remove('pm-open'));
+    el.querySelectorAll<HTMLElement>('[data-part]').forEach((p) => {
+      const q = parts?.[p.dataset.part || ''];
+      if (!q || (q.x === 0 && q.y === 0 && q.s === 1)) { p.style.transform = ''; p.style.transformOrigin = ''; return; }
+      p.style.transformOrigin = '50% 50%';
+      p.style.transform = `translate3d(${q.x}px,${q.y}px,0) scale(${q.s})`;
+      for (let a = p.parentElement; a && a !== el; a = a.parentElement) {
+        if (getComputedStyle(a).overflow !== 'visible') a.classList.add('pm-open');
+      }
+    });
+  });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -61,7 +77,7 @@ function Placed({ pos, z, out, template, children }: { pos?: Pos; z: number; out
     el.style.transformOrigin = l === Infinity ? '' : `${(l + r) / 2}px ${(t + b) / 2}px`;
   });
   const tf = moved ? `;transform:translate3d(${pos!.x}px,${pos!.y}px,0) scale(${pos!.s})` : '';
-  return <div ref={ref} class={'it' + (out ? ' out' : '')} style={`z-index:${z}${tf}`} data-template={template}>{children}</div>;
+  return <div ref={ref} class={'it' + (out ? ' out' : '')} style={`z-index:${z}${tf}`} data-template={template} data-item={id}>{children}</div>;
 }
 
 function Fps() {
@@ -118,7 +134,7 @@ function App() {
           }
           const c: Ctx = { state: doc.state, output, now: t, badgeIndex };
           return (
-            <Placed key={i.id} pos={i.pos?.[output]} z={SLOT_Z[i.slot]} out={out} template={i.template}>
+            <Placed key={i.id} id={i.id} pos={i.pos?.[output]} parts={i.parts?.[output]} z={SLOT_Z[i.slot]} out={out} template={i.template}>
               <div class="fx">{render(i, c)}</div>
             </Placed>
           );

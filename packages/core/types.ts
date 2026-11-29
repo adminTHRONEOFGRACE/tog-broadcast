@@ -51,6 +51,8 @@ export interface Item {
   order: number;
   /** moved or resized by hand on the control page, per screen; missing = where the template puts it */
   pos?: Partial<Record<OutputId, Pos>>;
+  /** parts of the graphic (name, title, time…) moved or resized on their own, per screen, by part key (core/parts.ts) */
+  parts?: Partial<Record<OutputId, Record<string, Pos>>>;
   updatedBy: string;
 }
 

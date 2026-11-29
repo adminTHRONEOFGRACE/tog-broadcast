@@ -10,6 +10,7 @@ import { CATEGORIES, TEMPLATE_LIST, TEMPLATES, type Field } from '../core/templa
 import { fmt, timerView } from '../core/timer';
 import { CAM_DEFAULTS, OUTPUT_LABEL, OUTPUTS, POS_LIMITS, type Item, type OutputId, type Pos } from '../core/types';
 import { FRAME_SOURCES, obsPlacements } from '../core/frames';
+import { partsOf } from '../core/parts';
 import { visibleOn } from '../core/state';
 import { Boot, Dock, Guide, Icon, Palette, palBuffer, prefersCalm, useLocal, Wallpaper, Win, type Cmd, type DockItem, type WinId, type WinState } from './os';
 
@@ -64,24 +65,64 @@ const clampPos = (p: Pos): Pos => ({
   s: Math.round(Math.min(POS_LIMITS.sMax, Math.max(POS_LIMITS.sMin, p.s)) * 100) / 100,
 });
 
-/** Move and resize: drag the graphic on a live picture of the screen. Saved per screen; "Same on every screen" moves all three. */
+/** Move and resize: drag the graphic on a live picture of the screen. Saved per screen; "Same on every screen" moves all three.
+ *  "What to move" picks the whole graphic or one of its parts (name, title, time…), which then moves on its own. */
 function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links | null }) {
   const firstOn = OUTPUTS.find((o) => it.targets[o]) || 'obs';
+  const partList = partsOf(it.template);
+  const [part, setPart] = useState<string>(''); // '' = the whole graphic
+  const posOf = (o: OutputId, k = part): Pos | undefined => (k ? it.parts?.[o]?.[k] : it.pos?.[o]);
   const [screen, setScreen] = useState<OutputId>(firstOn);
   const [all, setAll] = useState(() => OUTPUTS.every((o) => samePos(it.pos?.[o], it.pos?.[firstOn])));
   const [live, setLive] = useState<Pos | null>(null); // while dragging, before the server echoes back
   const pad = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
   const drag = useRef<{ x0: number; y0: number; from: Pos; k: number; last: number } | null>(null);
-  const cur: Pos = live ?? { ...POS0, ...(it.pos?.[screen] ?? {}) };
-  const moved = OUTPUTS.some((o) => !samePos(it.pos?.[o], POS0));
+  const cur: Pos = live ?? { ...POS0, ...(posOf(screen) ?? {}) };
+  const partMoved = (k: string) => OUTPUTS.some((o) => !samePos(it.parts?.[o]?.[k], POS0));
+  const moved = part ? partMoved(part) : OUTPUTS.some((o) => !samePos(it.pos?.[o], POS0));
+  const anyMoved = OUTPUTS.some((o) => !samePos(it.pos?.[o], POS0)) || partList.some((p) => partMoved(p.key));
   // Open or closed stays as the operator left it (on this device), so it can be tucked away after moving.
   const [open, setOpen] = useLocal<boolean>('tog-bos-move-open', true);
 
+  // Outline the chosen part on the screen picture (same-origin page, so a style rule is added to it).
+  useEffect(() => {
+    const mark = () => {
+      try {
+        const doc = frame.current?.contentDocument;
+        if (!doc?.head) return;
+        let st = doc.getElementById('tog-part-focus') as HTMLStyleElement | null;
+        if (!st) { st = doc.createElement('style'); st.id = 'tog-part-focus'; doc.head.appendChild(st); }
+        const sel = `[data-item="${it.id}"]` + (part ? ` [data-part="${part}"]` : ' > .fx > *');
+        st.textContent = `${sel}{outline:4px dashed #f3c04d;outline-offset:6px}`;
+      } catch { /* picture not loaded yet */ }
+    };
+    mark();
+    const f = frame.current;
+    f?.addEventListener('load', mark);
+    return () => f?.removeEventListener('load', mark);
+  }, [part, screen, it.id, links]);
+
   const save = (p: Pos | null) => {
-    const next: Partial<Record<OutputId, Pos>> = { ...(it.pos ?? {}) };
-    for (const o of all ? OUTPUTS : [screen]) { if (p && !samePos(p, POS0)) next[o] = clampPos(p); else delete next[o]; }
-    sync.send({ t: 'patch', ops: [{ path: ['items', it.id, 'pos'], value: next, hlc: '' }] });
+    const keep = (q: Pos | null) => q && !samePos(q, POS0) ? clampPos(q) : null;
+    if (!part) {
+      const next: Partial<Record<OutputId, Pos>> = { ...(it.pos ?? {}) };
+      for (const o of all ? OUTPUTS : [screen]) { const q = keep(p); if (q) next[o] = q; else delete next[o]; }
+      sync.send({ t: 'patch', ops: [{ path: ['items', it.id, 'pos'], value: next, hlc: '' }] });
+      return;
+    }
+    const next: Partial<Record<OutputId, Record<string, Pos>>> = {};
+    for (const o of OUTPUTS) if (it.parts?.[o]) next[o] = { ...it.parts[o] };
+    for (const o of all ? OUTPUTS : [screen]) {
+      const row = { ...(next[o] ?? {}) };
+      const q = keep(p);
+      if (q) row[part] = q; else delete row[part];
+      if (Object.keys(row).length) next[o] = row; else delete next[o];
+    }
+    sync.send({ t: 'patch', ops: [{ path: ['items', it.id, 'parts'], value: next, hlc: '' }] });
   };
+  const resetEverything = () => sync.send({ t: 'patch', ops: [
+    { path: ['items', it.id, 'pos'], value: {}, hlc: '' }, { path: ['items', it.id, 'parts'], value: {}, hlc: '' }] });
   const down = (e: PointerEvent) => {
     if (!pad.current) return;
     pad.current.setPointerCapture(e.pointerId);
@@ -90,7 +131,9 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
   const move = (e: PointerEvent) => {
     const d = drag.current;
     if (!d) return;
-    const p = clampPos({ x: d.from.x + (e.clientX - d.x0) * d.k, y: d.from.y + (e.clientY - d.y0) * d.k, s: d.from.s });
+    // A part inside a resized graphic moves in the graphic's own pixels.
+    const k = d.k / (part ? (it.pos?.[screen]?.s ?? 1) : 1);
+    const p = clampPos({ x: d.from.x + (e.clientX - d.x0) * k, y: d.from.y + (e.clientY - d.y0) * k, s: d.from.s });
     setLive(p);
     if (e.timeStamp - d.last > 60) { d.last = e.timeStamp; save(p); } // the screens follow while you drag
   };
@@ -103,22 +146,28 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
     e.preventDefault(); e.stopPropagation(); // arrows here move the graphic, not Prev/Next
     nudge(...m[e.key]);
   };
+  const partLabel = part ? partList.find((p) => p.key === part)?.label ?? part : '';
 
   return (
     <section class={'pos' + (open ? ' open' : '')} aria-label="Move and resize on screen">
       <button type="button" class="poshead" aria-expanded={open} aria-controls={'pos-' + it.id} onClick={() => setOpen(!open)}>
-        <span>Move and resize on screen{moved ? <em> · moved</em> : ''}</span>
+        <span>Move and resize on screen{anyMoved ? <em> · moved</em> : ''}</span>
         <span class="postog">{open ? 'Hide' : 'Show'}<i aria-hidden="true">{open ? '▴' : '▾'}</i></span>
       </button>
       {open && <div id={'pos-' + it.id}>
+      {partList.length > 0 && <div class="row pos-parts" role="radiogroup" aria-label="What to move">
+        <span class="routel">What to move</span>
+        <button type="button" role="radio" aria-checked={!part} class={'chip' + (!part ? ' on' : '')} onClick={() => setPart('')}>Whole graphic{OUTPUTS.some((o) => !samePos(it.pos?.[o], POS0)) ? ' •' : ''}</button>
+        {partList.map((p) => <button type="button" role="radio" aria-checked={part === p.key} class={'chip' + (part === p.key ? ' on' : '')} onClick={() => setPart(p.key)}>{p.label}{partMoved(p.key) ? ' •' : ''}</button>)}
+      </div>}
       <div class="row pos-screens" role="group" aria-label="Which screen to position on">
         {OUTPUTS.map((o) => <button class={'btn sm' + (o === screen ? ' show' : '')} aria-pressed={o === screen} onClick={() => setScreen(o)}>{OUTPUT_LABEL[o]}</button>)}
         <label class="row" style="gap:8px;margin-left:auto"><input type="checkbox" checked={all} onChange={(e) => setAll(e.currentTarget.checked)} style="width:22px;height:22px" />Same on every screen</label>
       </div>
       <div class="pospad" ref={pad} tabIndex={0} role="application" aria-label={`Drag to move it on ${OUTPUT_LABEL[screen]}. Arrow keys move 10 pixels, Shift and an arrow 50.`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}>
-        {links ? <iframe src={`/o/${screen}?k=${links[screen]}`} title={OUTPUT_LABEL[screen] + ' picture'} tabIndex={-1} /> : <p class="empty">The screen picture appears once the links have loaded.</p>}
-        <span class="poshint">{it.state === 'on' ? 'Drag anywhere to move it' : 'Press SHOW to see it here, then drag to move it'}</span>
+        {links ? <iframe ref={frame} src={`/o/${screen}?k=${links[screen]}`} title={OUTPUT_LABEL[screen] + ' picture'} tabIndex={-1} /> : <p class="empty">The screen picture appears once the links have loaded.</p>}
+        <span class="poshint">{it.state === 'on' ? (part ? `Drag anywhere to move the ${partLabel.toLowerCase()} on its own` : 'Drag anywhere to move it') : 'Press SHOW to see it here, then drag to move it'}</span>
       </div>
       <div class="row pos-tools">
         <button class="btn sm" onClick={() => nudge(-10, 0)} aria-label="Move left">←</button>
@@ -129,7 +178,8 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
           <input type="range" min={POS_LIMITS.sMin * 100} max={POS_LIMITS.sMax * 100} step={5} value={Math.round(cur.s * 100)}
             onInput={(e) => save(clampPos({ ...cur, s: Number(e.currentTarget.value) / 100 }))} aria-label="Size" /></label>
         <small class="muted">x {cur.x} · y {cur.y}</small>
-        <button class="btn sm ghost" disabled={!moved} onClick={() => save(null)}>Reset{all ? '' : ' ' + OUTPUT_LABEL[screen]}</button>
+        <button class="btn sm ghost" disabled={!moved} onClick={() => save(null)}>Reset{part ? ' ' + partLabel.toLowerCase() : ''}{all ? '' : ' on ' + OUTPUT_LABEL[screen]}</button>
+        {partList.length > 0 && <button class="btn sm ghost" disabled={!anyMoved} onClick={resetEverything}>Reset everything</button>}
       </div>
       </div>}
     </section>

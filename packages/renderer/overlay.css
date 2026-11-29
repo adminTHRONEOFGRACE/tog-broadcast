@@ -144,6 +144,8 @@ body{font-family:var(--body);color:var(--ink);-webkit-font-smoothing:antialiased
 
 /* hand-set position from the control page (transform only, so Lite mode is kept) */
 .it{transition:transform .12s ease-out}
+[data-part]{transition:transform .12s ease-out}
+.pm-open{overflow:visible!important}.pm-open::after{display:none!important}
 
 /* ---------- camera frames (#76–93, #239–241): panels with see-through windows (core/frames.ts) ---------- */
 .frame{position:absolute;left:0;top:0;width:1920px;height:1080px}
