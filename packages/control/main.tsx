@@ -21,6 +21,22 @@ const label = (it: Item) => {
   const detail = String(d.name || d.title || d.reference || d.heading || d.label || d.song || '').trim();
   return detail || TEMPLATES[it.template]?.name || it.template;
 };
+/** A graphic as it was shown, kept on this device so it can be used again (Templates & Rundown › Shown before). */
+interface Shot { k: string; template: string; data: Record<string, unknown>; targets: Record<OutputId, boolean>; pos?: Item['pos']; parts?: Item['parts']; name: string; at: number }
+const SHOT_MAX = 80;
+/** Same graphic = same template and words; the line or page it was on doesn't count. */
+const shotKey = (template: string, data: Record<string, unknown>) => {
+  const { line: _l, page: _p, ...rest } = data;
+  return template + '|' + JSON.stringify(rest);
+};
+const ago = (ms: number, now: number) => {
+  const m = Math.round((now - ms) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + ' min ago';
+  const d = new Date(ms);
+  const day = d.toLocaleDateString('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short' });
+  return day + ', ' + d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
+};
 const initials = (e: string) => e.split(/[@.\s]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
 function FieldInput({ f, value, onInput, prefix = '' }: { f: Field; value: unknown; onInput: (v: unknown) => void; prefix?: string }) {
@@ -416,9 +432,8 @@ function Settings({ doc, sync, links, setLinks, log, close }: { doc: Doc; sync: 
 const WIN_DEFAULT: WinState = { closed: [], folded: [], max: null };
 const WINS: { id: WinId; title: string; icon: string }[] = [
   { id: 'screens', title: 'Screens', icon: 'screens' },
-  { id: 'templates', title: 'Templates', icon: 'templates' },
+  { id: 'templates', title: 'Templates & Rundown', icon: 'templates' },
   { id: 'editor', title: 'Editor', icon: 'editor' },
-  { id: 'rundown', title: 'Rundown', icon: 'rundown' },
   { id: 'freeshow', title: 'FreeShow Scripture', icon: 'bible' },
   { id: 'timer', title: 'Speaker timer', icon: 'timer' },
 ];
@@ -561,6 +576,10 @@ function App() {
   const [toast, setToast] = useState('');
   const [now, setNow] = useState(Date.now());
   const [wins, setWins] = useLocal<WinState>('tog-bos-wins', WIN_DEFAULT);
+  // Templates & Rundown window: which list is open, and graphics shown before (kept on this device).
+  const [ltab, setLtab] = useLocal<'rundown' | 'shown' | 'templates'>('tog-bos-ltab', 'rundown');
+  const [shown, setShown] = useLocal<Shot[]>('tog-bos-shown', []);
+  const [findShown, setFindShown] = useState('');
   const [calm, setCalm] = useLocal<boolean>('tog-bos-calm', prefersCalm());
   const [pal, setPal] = useState(false);
   const dlg = useRef<HTMLDialogElement>(null);
@@ -587,11 +606,47 @@ function App() {
   const itA = itemOf(selA), itB = itemOf(selB);
   const tpl = it ? TEMPLATES[it.template] : undefined;
 
+  // Every graphic that goes on screen (from any control page or the FreeShow link) is remembered here, newest first.
+  useEffect(() => {
+    if (!doc) return;
+    let list = shown, changed = false;
+    for (const x of items) {
+      if (x.state !== 'on' || x.id === FREESHOW_ITEM || !TEMPLATES[x.template]) continue;
+      const k = shotKey(x.template, x.data as Record<string, unknown>);
+      const prev = list.find((y) => y.k === k);
+      if (prev && prev.at >= x.takenAt && JSON.stringify(prev.pos ?? {}) === JSON.stringify(x.pos ?? {}) && JSON.stringify(prev.parts ?? {}) === JSON.stringify(x.parts ?? {})) continue;
+      const shot: Shot = { k, template: x.template, data: { ...(x.data as Record<string, unknown>) }, targets: { ...x.targets }, pos: x.pos, parts: x.parts, name: label(x), at: Math.max(x.takenAt || 0, prev?.at ?? 0) || Date.now() };
+      list = [shot, ...list.filter((y) => y.k !== k)].slice(0, SHOT_MAX);
+      changed = true;
+    }
+    if (changed) setShown(list);
+  }, [doc]);
+
+  /** Use a graphic again: open it if it is still in the Rundown, otherwise put a copy (words, screens and place) back in. */
+  const reuse = (sh: Shot, show = false) => {
+    if (!TEMPLATES[sh.template]) { setToast('That template is no longer available.'); return; }
+    const same = items.find((x) => shotKey(x.template, x.data as Record<string, unknown>) === sh.k);
+    if (same) { setSel(same.id); openWin('editor', false); if (show) take(same.id); setToast(show ? 'Shown again from the Rundown.' : 'Already in the Rundown: opened in the Editor.'); return; }
+    const id = newId();
+    const order = items.length ? items[items.length - 1].order + 1 : 1;
+    const item = makeItem(sh.template, id, me, order, sh.data);
+    item.targets = { ...item.targets, ...sh.targets };
+    if (!sync.send({ t: 'patch', ops: [{ path: ['items', id], value: item, hlc: '' }] })) { setToast('Not connected. Wait for “Online” and try again.'); return; }
+    const ops: { path: string[]; value: unknown; hlc: string }[] = [];
+    if (sh.pos && Object.keys(sh.pos).length) ops.push({ path: ['items', id, 'pos'], value: sh.pos, hlc: '' });
+    if (sh.parts && Object.keys(sh.parts).length) ops.push({ path: ['items', id, 'parts'], value: sh.parts, hlc: '' });
+    if (ops.length) sync.send({ t: 'patch', ops });
+    setSel(id); openWin('editor', false);
+    if (show) sync.send({ t: 'take', itemId: id });
+    setToast(show ? 'Added back to the Rundown and shown.' : 'Added back to the Rundown.');
+  };
+  const forget = (k: string) => setShown(shown.filter((y) => y.k !== k));
+
   const add = (key: string) => {
     const id = newId();
     const order = items.length ? items[items.length - 1].order + 1 : 1;
     const item = makeItem(key, id, me, order);
-    if (sync.send({ t: 'patch', ops: [{ path: ['items', id], value: item, hlc: '' }] })) { setSel(id); openWin('editor', false); }
+    if (sync.send({ t: 'patch', ops: [{ path: ['items', id], value: item, hlc: '' }] })) { setSel(id); openWin('editor', false); setToast('Added to the Rundown.'); }
     else setToast('Not connected. Wait for “Online” and try again.');
   };
   const take = (id: string) => {
@@ -691,6 +746,9 @@ function App() {
     { id: 'calm', label: calm ? 'Turn effects back on' : 'Calm mode (no moving background)', hint: 'Display', icon: 'sparkle', run: () => setCalm(!calm) },
     ...WINS.map((w) => ({ id: 'win-' + w.id, label: `Go to ${w.title}`, hint: 'Window', icon: w.icon, run: () => openWin(w.id) })),
     ...items.map((x, n) => ({ id: 'item-' + x.id, label: label(x), hint: (x.state === 'on' ? 'On screen · ' : '') + (n < 9 ? `Rundown ${n + 1}` : 'Rundown'), icon: 'rundown', run: () => { setSel(x.id); openWin('editor'); } })),
+    { id: 'go-rundown', label: 'Go to the Rundown', hint: 'Templates & Rundown', icon: 'rundown', run: () => { setLtab('rundown'); openWin('templates'); } },
+    { id: 'go-shown', label: 'Graphics shown before', hint: 'Use one again', icon: 'rundown', keywords: 'previous history reuse again', run: () => { setLtab('shown'); openWin('templates'); } },
+    ...shown.slice(0, 30).map((sh) => ({ id: 'shot-' + sh.k, label: `Use again: ${sh.name}`, hint: 'Shown before · ' + (TEMPLATES[sh.template]?.name ?? ''), icon: 'rundown', run: () => reuse(sh) })),
     ...all.map((t) => ({ id: 'tpl-' + t.key, label: `Add ${t.name}`, hint: '#' + t.nums.join('/'), icon: 'plus', keywords: CATEGORIES[t.category], run: () => add(t.key) })),
   ];
 
@@ -730,8 +788,50 @@ function App() {
           </div>
         </Win>
 
-        <Win {...winProps('templates')} badge={String(all.length)}>
-          <nav aria-label="Templates">
+        <Win {...winProps('templates')} badge={items.length ? String(items.length) : undefined}>
+          <div class="ltabs" role="tablist" aria-label="Templates and Rundown">
+            <button role="tab" aria-selected={ltab === 'rundown'} class={'ltab' + (ltab === 'rundown' ? ' on' : '')} onClick={() => setLtab('rundown')}>Rundown{items.length ? <span class="lc">{items.length}</span> : null}</button>
+            <button role="tab" aria-selected={ltab === 'shown'} class={'ltab' + (ltab === 'shown' ? ' on' : '')} onClick={() => setLtab('shown')}>Shown before{shown.length ? <span class="lc">{shown.length}</span> : null}</button>
+            <button role="tab" aria-selected={ltab === 'templates'} class={'ltab' + (ltab === 'templates' ? ' on' : '')} onClick={() => setLtab('templates')}>Templates<span class="lc">{all.length}</span></button>
+          </div>
+          {ltab === 'rundown' && <>
+            {items.length === 0 && <p class="empty">No items yet. Add one from <button class="linkbtn" onClick={() => setLtab('templates')}>Templates</button>, or use one again from <button class="linkbtn" onClick={() => setLtab('shown')}>Shown before</button>.</p>}
+            <ol class="items">
+              {items.map((x, i) => (
+                <li class={'spot' + (x.state === 'on' ? ' on' : '')} aria-current={x.id === sel}>
+                  <button class="t" onClick={() => { setSel(x.id); openWin('editor', false); }}><span class="k">{i < 9 ? i + 1 : ''}</span><b>{label(x)}</b>{split && x.id === selA && <span class="ab">A</span>}{split && x.id === selB && <span class="ab b">B</span>}<span class={'state ' + x.state}>{x.state === 'on' ? 'On' : ''}</span></button>
+                  <div class="r">
+                    <Targets it={x} sync={sync} small />
+                    {x.state === 'on' ? <button class="btn sm hide" onClick={() => hide(x.id)}>Hide</button> : <button class="btn sm show" style="min-width:0;font-size:14px" onClick={() => take(x.id)}>Show</button>}
+                    {x.id !== FREESHOW_ITEM && <button class="btn sm ghost" onClick={() => remove(x.id)} aria-label={'Delete ' + label(x)}>✕</button>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </>}
+          {ltab === 'shown' && <>
+            <p class="note" style="margin:0 0 8px">Every graphic shown while this page was open, newest first, with its words, screens and place. <b>Use again</b> puts it back in the Rundown (or opens it if it is still there). Kept on this device.</p>
+            {shown.length > 6 && <input class="search" type="search" placeholder="Find a graphic shown before" value={findShown} onInput={(e) => setFindShown(e.currentTarget.value)} aria-label="Find a graphic shown before" />}
+            {shown.length === 0 && <p class="empty">Nothing shown yet. Graphics appear here once they have been on screen.</p>}
+            <ol class="items">
+              {shown.filter((sh) => !findShown.trim().toLowerCase() || (sh.name + ' ' + (TEMPLATES[sh.template]?.name ?? '')).toLowerCase().includes(findShown.trim().toLowerCase())).map((sh) => {
+                const inRundown = items.some((x) => shotKey(x.template, x.data as Record<string, unknown>) === sh.k);
+                return (
+                  <li class="spot">
+                    <button class="t" onClick={() => reuse(sh)} title="Use again"><b>{sh.name}</b><span class="state">{TEMPLATES[sh.template]?.name ?? sh.template}</span></button>
+                    <div class="r">
+                      <small class="muted">{ago(sh.at, now)}{inRundown ? ' · in Rundown' : ''}</small>
+                      <button class="btn sm" onClick={() => reuse(sh)}>Use again</button>
+                      <button class="btn sm show" style="min-width:0;font-size:14px" onClick={() => reuse(sh, true)}>Show</button>
+                      <button class="btn sm ghost" onClick={() => forget(sh.k)} aria-label={'Remove ' + sh.name + ' from Shown before'}>✕</button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            {shown.length > 0 && <button class="btn sm ghost" onClick={() => { if (confirm('Clear the whole Shown before list on this device?')) setShown([]); }}>Clear list</button>}
+          </>}
+          {ltab === 'templates' && <nav aria-label="Templates">
             <input class="search" type="search" placeholder="Find a template or number" value={find} onInput={(e) => setFind(e.currentTarget.value)} aria-label="Find a template" />
             {cats.map((c) => (
               <div class="cat">
@@ -744,7 +844,7 @@ function App() {
               </div>
             ))}
             {!cats.length && <p class="empty">No template matches “{find}”.</p>}
-          </nav>
+          </nav>}
         </Win>
 
         <Win {...winProps('editor')} live={it?.state === 'on'} badge={it?.state === 'on' ? 'ON SCREEN' : undefined}>
@@ -775,22 +875,6 @@ function App() {
             )}
             {split && <p class="note" style="margin-top:10px">Tip: use <b>Move and resize</b> with the split editor off. Each pane's <b>Send to</b> switch picks OBS, FreeShow or both.</p>}
           </div>
-        </Win>
-
-        <Win {...winProps('rundown')} badge={items.length ? String(items.length) : undefined}>
-          {items.length === 0 && <p class="empty">No items yet. Add one from Templates.</p>}
-          <ol class="items">
-            {items.map((x, i) => (
-              <li class={'spot' + (x.state === 'on' ? ' on' : '')} aria-current={x.id === sel}>
-                <button class="t" onClick={() => { setSel(x.id); openWin('editor', false); }}><span class="k">{i < 9 ? i + 1 : ''}</span><b>{label(x)}</b>{split && x.id === selA && <span class="ab">A</span>}{split && x.id === selB && <span class="ab b">B</span>}<span class={'state ' + x.state}>{x.state === 'on' ? 'On' : ''}</span></button>
-                <div class="r">
-                  <Targets it={x} sync={sync} small />
-                  {x.state === 'on' ? <button class="btn sm hide" onClick={() => hide(x.id)}>Hide</button> : <button class="btn sm show" style="min-width:0;font-size:14px" onClick={() => take(x.id)}>Show</button>}
-                  {x.id !== FREESHOW_ITEM && <button class="btn sm ghost" onClick={() => remove(x.id)} aria-label={'Delete ' + label(x)}>✕</button>}
-                </div>
-              </li>
-            ))}
-          </ol>
         </Win>
 
         <Win {...winProps('freeshow')} live={!!linkSt?.connected && doc.state.items[FREESHOW_ITEM]?.state === 'on'} badge={linkSt?.connected ? 'LINKED' : undefined}>

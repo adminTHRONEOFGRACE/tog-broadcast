@@ -77,7 +77,7 @@ Several people can be signed in at once: their initials show at the top right. C
 Broadcast OS looks like the inside of a computer:
 
 - The menu bar (top): ON AIR light, connection, number of screens connected, the UK time, who else is signed in, Search, Guide and Settings.
-- Windows: Screens (live previews), Templates, Editor, Rundown, Speaker timer and FreeShow Scripture. Each window has three dots: red closes it, yellow folds it, green makes it fill the screen (press again to go back).
+- Windows: Screens (live previews), Templates & Rundown, Editor, Speaker timer and FreeShow Scripture. Each window has three dots: red closes it, yellow folds it, green makes it fill the screen (press again to go back).
 - The dock (bottom): one button per window. Tap a button to bring its window back or jump to it. CLEAR ALL is the red button at the end.
 - Search (Ctrl K, or ⌘K on a Mac): type anything, such as a template name, an item, “clear”, “timer” or “guide”, and press Enter.
 On a phone or small tablet the windows sit one under another; scroll to move between them.
@@ -157,12 +157,15 @@ Each editor has its own Save and its own Update on air as I type. Move and resiz
 
 *For: Operator*
 
+The Rundown is in the Templates & Rundown window (left), with three tabs: Rundown, Shown before and Templates.
+
 The Rundown lists every graphic prepared for the service, in order. A red row is on screen now.
 
 - Tap a row to open it in the Editor.
 - Show / Hide on the row works without opening it.
 - ✕ deletes it from the list (it asks first).
 - On a laptop, keys 1 to 9 pick the first nine rows.
+- Shown before lists every graphic that has been on screen (newest first), with its words, screens and place, even after it was deleted from the Rundown. Use again puts it back in the Rundown (or opens it if it is still there); Show puts it back and shows it straight away. The list is kept on this device; ✕ removes one, Clear list removes all.
 
 <a id="lyrics"></a>
 ## Song lyrics
