@@ -54,9 +54,9 @@ kbd{font:600 11px/1 ui-monospace,Menlo,monospace;padding:3px 6px;border-radius:6
 .mbtn:hover{background:var(--card2)}.mbtn[aria-pressed=true]{background:rgba(242,201,76,.16);border-color:rgba(242,201,76,.4)}
 
 /* ---------- desktop of windows ---------- */
-.desk{position:relative;z-index:1;display:grid;gap:16px;padding:16px 16px 120px;grid-template-columns:minmax(250px,300px) minmax(0,1fr) minmax(300px,360px);
-  grid-template-areas:"screens screens screens" "templates editor rundown" "templates editor freeshow" "templates editor timer";align-items:start}
-.w-screens{grid-area:screens}.w-templates{grid-area:templates}.w-editor{grid-area:editor}.w-rundown{grid-area:rundown}.w-freeshow{grid-area:freeshow}.w-timer{grid-area:timer}
+.desk{position:relative;z-index:1;display:grid;gap:16px;padding:16px 16px 120px;grid-template-columns:minmax(300px,360px) minmax(0,1fr) minmax(300px,360px);
+  grid-template-areas:"screens screens screens" "templates editor freeshow" "templates editor timer";align-items:start}
+.w-screens{grid-area:screens}.w-templates{grid-area:templates}.w-editor{grid-area:editor}.w-freeshow{grid-area:freeshow}.w-timer{grid-area:timer}
 .win{position:relative;border-radius:var(--r);background:var(--win);border:1px solid var(--line);box-shadow:0 24px 60px -24px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06);
   backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);animation:winin .45s var(--ease) both;min-width:0}
 .calm .win{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--win-solid);animation:none}
@@ -222,11 +222,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
 /* ---------- smaller screens ---------- */
 @media (max-width:1180px){
-  .desk{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"screens screens" "editor editor" "rundown templates" "freeshow timer"}
+  .desk{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"screens screens" "editor templates" "freeshow timer"}
   .w-templates .wbody{max-height:520px}
 }
 @media (max-width:760px){
-  .desk{grid-template-columns:1fr;grid-template-areas:"screens" "editor" "rundown" "freeshow" "timer" "templates";padding:10px 8px 110px;gap:12px}
+  .desk{grid-template-columns:1fr;grid-template-areas:"screens" "editor" "templates" "freeshow" "timer";padding:10px 8px 110px;gap:12px}
   .mons{grid-template-columns:1fr;gap:12px}
   .hide-s{display:none}
   .brand b{display:none}
@@ -307,3 +307,9 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .seg.on{color:#08140e;background:linear-gradient(180deg,#ffe58a,var(--gold2) 45%,var(--gold))}
 .items .ab{margin-left:6px;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;font:800 11px var(--head);background:var(--gold2);color:#1b1404}
 .items .ab.b{background:var(--green2);color:#062014}
+/* Templates & Rundown window: three lists in one window */
+.ltabs{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.ltab{flex:1 1 auto;min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--line2);background:var(--bg2);font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ltab.on{background:rgba(61,220,132,.18);border-color:var(--green2)}
+.ltab .lc{font:700 11px var(--head);background:var(--line2);border-radius:999px;padding:1px 7px}
+.linkbtn{background:none;border:0;padding:0;color:var(--gold2);font:inherit;text-decoration:underline;cursor:pointer}
