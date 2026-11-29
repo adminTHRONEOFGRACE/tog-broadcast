@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { partsOf } from '../../packages/core/parts';
 import { Clock, compare, encode } from '../../packages/core/hlc';
 import { RoomCore } from '../../packages/core/room';
 import { applyOps, clearOps, makeItem, newDoc, takeOps, visibleOn, type Doc } from '../../packages/core/state';
@@ -296,5 +297,17 @@ describe('templates and validation', () => {
     applyOps(d, takeOps(d.state, 'item000001', () => encode(3, 0, 'a'), 3));
     applyOps(d, [{ path: ['items', 'item000001', 'data'], value: { name: 'New name' }, hlc: encode(4, 0, 'a') }]);
     expect(d.state.items.item000001.pos).toEqual({ freeshow: { x: 120, y: -1080, s: 2.5 } });
+  });
+  test('parts of a graphic move on their own: only the template\'s parts, kept inside the stage', () => {
+    const items = { item000001: makeItem('lowerThird.pastor', 'item000001', 't', 1), item000002: makeItem('badge.live', 'item000002', 't', 2) };
+    const ok = checkWrite(['items', 'item000001', 'parts'], { obs: { name: { x: 40.6, y: -5000, s: 9 }, role: { x: 0, y: 30, s: 1 } }, stage: null }, items, 't')!;
+    expect(ok.value).toEqual({ obs: { name: { x: 41, y: -1080, s: 2.5 }, role: { x: 0, y: 30, s: 1 } } });
+    expect(checkWrite(['items', 'item000001', 'parts'], { obs: { evil: { x: 1, y: 1, s: 1 } } }, items, 't')).toBeUndefined();
+    expect(checkWrite(['items', 'item000001', 'parts'], { obs: { name: { x: 'left', y: 0, s: 1 } } }, items, 't')).toBeUndefined();
+    expect(checkWrite(['items', 'item000002', 'parts'], { obs: { name: { x: 1, y: 1, s: 1 } } }, items, 't')).toBeUndefined(); // the LIVE badge has no parts
+    expect(checkWrite(['items', 'item000001', 'parts'], null, items, 't')!.value).toEqual({});
+    expect(checkWrite(['items', 'item000001', 'parts', 'obs'], { name: { x: 1, y: 1, s: 1 } }, items, 't')).toBeUndefined();
+    expect(partsOf('timer.countdown').map((p) => p.key)).toEqual(['label', 'number', 'note']);
+    expect(partsOf('frame.camCountdown')).toEqual([]);
   });
 });

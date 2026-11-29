@@ -2,6 +2,7 @@
 import { isItem } from './state';
 import { cleanData, TEMPLATES } from './templates';
 import { OUTPUTS, POS_LIMITS, type Item, type OutputId, type Pos } from './types';
+import { partsOf } from './parts';
 
 const isOut = (v: unknown): v is OutputId => OUTPUTS.includes(v as OutputId);
 const ID = /^[A-Za-z0-9_-]{6,40}$/;
@@ -65,6 +66,28 @@ export function cleanPos(v: unknown): Partial<Record<OutputId, Pos>> | undefined
   return out;
 }
 
+/** Hand-set positions of a graphic's parts, per screen. Only the template's own part keys are kept. */
+export function cleanParts(template: string, v: unknown): Partial<Record<OutputId, Record<string, Pos>>> | undefined {
+  if (v === null) return {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const keys = new Set(partsOf(template).map((p) => p.key));
+  const out: Partial<Record<OutputId, Record<string, Pos>>> = {};
+  for (const o of OUTPUTS) {
+    const per = (v as Record<string, unknown>)[o];
+    if (per === undefined || per === null) continue;
+    if (typeof per !== 'object' || Array.isArray(per)) return undefined;
+    const row: Record<string, Pos> = {};
+    for (const [k, p] of Object.entries(per as Record<string, unknown>)) {
+      if (!keys.has(k)) return undefined;
+      const c = cleanPos({ obs: p });
+      if (!c || !c.obs) return undefined;
+      row[k] = c.obs;
+    }
+    if (Object.keys(row).length) out[o] = row;
+  }
+  return out;
+}
+
 export function cleanItem(v: unknown, by: string): Item | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const o = v as Record<string, unknown>;
@@ -100,6 +123,7 @@ export function checkWrite(path: unknown, value: unknown, items: Record<string, 
     if (b === 'targets' && path.length === 4 && isOut(c) && typeof value === 'boolean') return { path, value };
     if (b === 'order' && path.length === 3 && typeof value === 'number') return { path, value };
     if (b === 'pos' && path.length === 3) { const p = cleanPos(value); return p ? { path, value: p } : undefined; }
+    if (b === 'parts' && path.length === 3) { const p = cleanParts(it.template, value); return p ? { path, value: p } : undefined; }
     if (b === 'state' && path.length === 3 && value === 'cued') return { path, value };
     return undefined;
   }
