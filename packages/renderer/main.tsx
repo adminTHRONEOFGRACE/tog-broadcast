@@ -17,10 +17,16 @@ const key = q.get('k') || '';
 const debug = q.get('debug') === '1';
 const OUT_MS = 380;
 
+/** Fits the 1920×1080 stage inside the window and centres it, so a screen that isn't 16:9 gets equal bars on both sides
+ *  (or top and bottom) instead of one strip on the right or bottom. */
+function fit(w: number, h: number) {
+  const s = Math.min(w / 1920, h / 1080);
+  return { s, x: Math.round((w - 1920 * s) / 2), y: Math.round((h - 1080 * s) / 2) };
+}
 function useScale() {
-  const [s, set] = useState(1);
+  const [s, set] = useState(() => fit(innerWidth, innerHeight));
   useEffect(() => {
-    const f = () => set(Math.min(innerWidth / 1920, innerHeight / 1080));
+    const f = () => set(fit(innerWidth, innerHeight));
     f();
     addEventListener('resize', f);
     return () => removeEventListener('resize', f);
@@ -140,7 +146,7 @@ function App() {
   const corner: Record<string, number> = {};
   const t = sync ? sync.now() : now;
   return (
-    <div class={cls} data-theme={cfg?.theme || 'throne'} style={`transform:scale(${scale});--safe:${cfg?.safeArea ?? 0}%`}>
+    <div class={cls} data-theme={cfg?.theme || 'throne'} style={`transform:translate(${scale.x}px,${scale.y}px) scale(${scale.s});--safe:${cfg?.safeArea ?? 0}%`}>
       <div class="safe">
         {all.map(({ i, out }) => {
           let badgeIndex = 0;

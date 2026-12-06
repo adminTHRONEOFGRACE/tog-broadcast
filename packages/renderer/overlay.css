@@ -19,6 +19,8 @@ body{font-family:var(--body);color:var(--ink);-webkit-font-smoothing:antialiased
 .stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
 .stage.fullframe{background:radial-gradient(1400px 900px at 80% -10%,rgba(10,155,91,.35),transparent 60%),radial-gradient(1200px 800px at -10% 110%,rgba(9,43,87,.6),transparent 60%),#03271C}
 .stage.opaque{background:#000}
+/* Stage screen: the bars around a centred frame on a screen that isn't 16:9 are black too, not see-through. */
+body:has(.stage.opaque){background:#000}
 .safe{position:absolute;inset:var(--safe)}
 .layer{position:absolute;inset:0}
 
