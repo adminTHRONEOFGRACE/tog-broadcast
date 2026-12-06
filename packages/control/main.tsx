@@ -376,7 +376,43 @@ function FreeShowPanel({ doc, sync, st, select }: { doc: Doc; sync: Sync; st: Li
       </div>
       <label class="field" style="margin:10px 0 0"><span>OBS source name for FreeShow NDI</span>
         <input value={link.ndiSource} maxLength={80} onChange={(e) => set('ndiSource', e.currentTarget.value)} /></label>
+      <ObsTransitions doc={doc} sync={sync} st={st} />
     </section>
+  );
+}
+
+/** The stingers in the OBS kit, shown (greyed out) until the link reports OBS's own list. */
+const KIT_TRANSITIONS = ['TOG Stinger', 'TOG Stinger – Gold Iris', 'TOG Stinger – Brand Bars', 'TOG Stinger – Light Sweep'];
+const trLabel = (n: string) => (n === 'TOG Stinger' ? 'TOG Stinger – Brand Wipe' : n);
+
+/** OBS scene transition: which stinger (or Fade / Cut) OBS uses when it changes scene. The link program sets it. */
+function ObsTransitions({ doc, sync, st }: { doc: Doc; sync: Sync; st: LinkState }) {
+  const link = doc.state.link;
+  const ready = !!st?.connected && st.obs !== 'off' && st.obs !== 'unreachable' && st.obs !== 'unauthorised';
+  const list = ready && st?.transitions?.length ? st.transitions : null;
+  const cur = list ? st?.transition : undefined;
+  const asked = link?.obsTransition || '';
+  const pick = (name: string) => sync.send({ t: 'patch', ops: [
+    { path: ['link', 'obsTransition'], value: name, hlc: '' },
+    { path: ['link', 'obsTransitionAt'], value: Date.now(), hlc: '' },
+  ] });
+  const names = list ?? KIT_TRANSITIONS;
+  return (
+    <div class="obstr">
+      <h4>OBS scene transition</h4>
+      <p class="note">What OBS plays when it changes scene.{cur ? <> Now: <b>{trLabel(cur)}</b>.</> : ''}</p>
+      <div class="row wrap" role="group" aria-label="OBS scene transition">
+        {names.map((n) => (
+          <button type="button" class="chip" aria-pressed={cur === n} disabled={!list} onClick={() => pick(n)}
+            title={list ? `Use “${trLabel(n)}” when OBS changes scene` : undefined}>{trLabel(n)}</button>
+        ))}
+      </div>
+      {!list && <p class="note">{!st?.connected ? 'Needs the FreeShow link program running, connected to OBS.'
+        : st.obs !== 'ok' && st.obs !== 'source-missing' ? 'The FreeShow link is not connected to OBS.'
+        : 'Update the FreeShow link program to version 1.2.0 or later to pick the transition here.'}</p>}
+      {list && asked && cur && asked !== cur && !list.includes(asked) && <p class="note">OBS has no transition called “{asked}”. Import the latest OBS kit scene collection to get the TOG stingers.</p>}
+      {list && !KIT_TRANSITIONS.slice(1).some((n) => list.includes(n)) && <p class="note">Gold Iris, Brand Bars and Light Sweep come with the latest OBS kit. Import its scene collection to add them.</p>}
+    </div>
   );
 }
 

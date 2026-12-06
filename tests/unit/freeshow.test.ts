@@ -131,6 +131,15 @@ describe('room rules for the FreeShow link', () => {
     expect(r.handle({ v: 1, t: 'patch', ops: [{ path: ['link', 'ndiSource'], value: '   ', hlc: '' }] }, 'op').ops.length).toBe(0);
     expect(r.handle({ v: 1, t: 'patch', ops: [{ path: ['link', 'other'], value: 1, hlc: '' }] }, 'op').ops.length).toBe(0);
   });
+  test('the control page can pick the OBS scene transition', () => {
+    const r = new RoomCore('t', undefined, () => T);
+    const ops = [{ path: ['link', 'obsTransition'], value: '  TOG Stinger – Gold Iris ', hlc: '' }, { path: ['link', 'obsTransitionAt'], value: 5, hlc: '' }];
+    expect(r.handle({ v: 1, t: 'patch', ops }, 'op').ops.length).toBe(2);
+    expect(r.doc.state.link.obsTransition).toBe('TOG Stinger – Gold Iris');
+    expect(r.doc.state.link.obsTransitionAt).toBe(5);
+    expect(r.handle({ v: 1, t: 'patch', ops: [{ path: ['link', 'obsTransition'], value: 3, hlc: '' }] }, 'op').ops.length).toBe(0);
+    expect(r.handle({ v: 1, t: 'patch', ops: [{ path: ['link', 'obsTransitionAt'], value: -1, hlc: '' }] }, 'op').ops.length).toBe(0);
+  });
 });
 
 describe('OBS WebSocket v5 authentication', () => {
