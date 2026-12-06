@@ -49,7 +49,7 @@ export const GUIDE: Section[] = [
     body: [
       'Broadcast OS looks like the inside of a computer:',
       '- The menu bar (top): ON AIR light, connection, number of screens connected, the UK time, who else is signed in, Search, Guide and Settings.',
-      '- Windows: Screens (live previews), Templates & Rundown, Editor, Speaker timer and FreeShow Scripture. Each window has three dots: red closes it, yellow folds it, green makes it fill the screen (press again to go back).',
+      '- Windows: Screens (live previews), Rundown, Templates, Editor, Speaker timer and FreeShow Scripture. Each window has three dots: red closes it, yellow folds it, green makes it fill the screen (press again to go back).',
       '- On a laptop or desktop, drag a window by its title bar to move it, and drag its bottom-right corner to resize it. Each window remembers its place on this device. Double-click the title bar (or ↺) to put one back; Reset layout (top bar) puts them all back.',
       '- The dock (bottom): one button per window. Tap a button to bring its window back or jump to it. CLEAR ALL is the red button at the end.',
       '- Search (Ctrl K, or ⌘K on a Mac): type anything, such as a template name, an item, “clear”, “timer” or “guide”, and press Enter.',
@@ -118,7 +118,7 @@ export const GUIDE: Section[] = [
   {
     id: 'rundown', title: 'The Rundown', tags: ['operator'],
     body: [
-      'The Rundown is in the Templates & Rundown window (left), with three tabs: Rundown, Shown before and Templates.',
+      'The Rundown window (top right) has two tabs: Rundown and Shown before. Templates has its own window on the left.',
       'The Rundown lists every graphic prepared for the service, in order. A red row is on screen now.',
       '- Tap a row to open it in the Editor.',
       '- Show / Hide on the row works without opening it.',

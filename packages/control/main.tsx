@@ -21,7 +21,7 @@ const label = (it: Item) => {
   const detail = String(d.name || d.title || d.reference || d.heading || d.label || d.song || '').trim();
   return detail || TEMPLATES[it.template]?.name || it.template;
 };
-/** A graphic as it was shown, kept on this device so it can be used again (Templates & Rundown › Shown before). */
+/** A graphic as it was shown, kept on this device so it can be used again (Rundown window › Shown before). */
 interface Shot { k: string; template: string; data: Record<string, unknown>; targets: Record<OutputId, boolean>; pos?: Item['pos']; parts?: Item['parts']; name: string; at: number }
 const SHOT_MAX = 80;
 /** Same graphic = same template and words; the line or page it was on doesn't count. */
@@ -478,7 +478,8 @@ function Settings({ doc, sync, links, setLinks, log, close }: { doc: Doc; sync: 
 const WIN_DEFAULT: WinState = { closed: [], folded: [], max: null };
 const WINS: { id: WinId; title: string; icon: string }[] = [
   { id: 'screens', title: 'Screens', icon: 'screens' },
-  { id: 'templates', title: 'Templates & Rundown', icon: 'templates' },
+  { id: 'rundown', title: 'Rundown', icon: 'rundown' },
+  { id: 'templates', title: 'Templates', icon: 'templates' },
   { id: 'editor', title: 'Editor', icon: 'editor' },
   { id: 'freeshow', title: 'FreeShow Scripture', icon: 'bible' },
   { id: 'timer', title: 'Speaker timer', icon: 'timer' },
@@ -569,7 +570,7 @@ function EditorPane({ it, doc, sync, links, name, active, onFocus, onTake, onHid
   };
   return (
     <div class={'pane' + (name ? ' named' : '') + (active ? ' active' : '')} onPointerDown={onFocus} onFocusCapture={onFocus} aria-label={name ? 'Editor ' + name : 'Edit'}>
-      {name && <div class="panetag"><b>{name}</b>{active ? <span>picks from Templates and Rundown</span> : <span>click to make active</span>}</div>}
+      {name && <div class="panetag"><b>{name}</b>{active ? <span>picks from Templates and the Rundown</span> : <span>click to make active</span>}</div>}
       {it && tpl && draft ? (
         <>
           <div class="editorhead">
@@ -623,8 +624,8 @@ function App() {
   const [toast, setToast] = useState('');
   const [now, setNow] = useState(Date.now());
   const [wins, setWins] = useLocal<WinState>('tog-bos-wins', WIN_DEFAULT);
-  // Templates & Rundown window: which list is open, and graphics shown before (kept on this device).
-  const [ltab, setLtab] = useLocal<'rundown' | 'shown' | 'templates'>('tog-bos-ltab', 'rundown');
+  // Rundown window (owner's request, 6 Dec 2026: Templates now has its own window): Rundown or Shown before (kept on this device).
+  const [ltab, setLtab] = useLocal<'rundown' | 'shown'>('tog-bos-ltab2', 'rundown');
   const [shown, setShown] = useLocal<Shot[]>('tog-bos-shown', []);
   const [findShown, setFindShown] = useState('');
   const [calm, setCalm] = useLocal<boolean>('tog-bos-calm', prefersCalm());
@@ -801,8 +802,8 @@ function App() {
     { id: 'calm', label: calm ? 'Turn effects back on' : 'Calm mode (no moving background)', hint: 'Display', icon: 'sparkle', run: () => setCalm(!calm) },
     ...WINS.map((w) => ({ id: 'win-' + w.id, label: `Go to ${w.title}`, hint: 'Window', icon: w.icon, run: () => openWin(w.id) })),
     ...items.map((x, n) => ({ id: 'item-' + x.id, label: label(x), hint: (x.state === 'on' ? 'On screen · ' : '') + (n < 9 ? `Rundown ${n + 1}` : 'Rundown'), icon: 'rundown', run: () => { setSel(x.id); openWin('editor'); } })),
-    { id: 'go-rundown', label: 'Go to the Rundown', hint: 'Templates & Rundown', icon: 'rundown', run: () => { setLtab('rundown'); openWin('templates'); } },
-    { id: 'go-shown', label: 'Graphics shown before', hint: 'Use one again', icon: 'rundown', keywords: 'previous history reuse again', run: () => { setLtab('shown'); openWin('templates'); } },
+    { id: 'go-rundown', label: 'Go to the Rundown', hint: 'Rundown', icon: 'rundown', run: () => { setLtab('rundown'); openWin('rundown'); } },
+    { id: 'go-shown', label: 'Graphics shown before', hint: 'Use one again', icon: 'rundown', keywords: 'previous history reuse again', run: () => { setLtab('shown'); openWin('rundown'); } },
     ...shown.slice(0, 30).map((sh) => ({ id: 'shot-' + sh.k, label: `Use again: ${sh.name}`, hint: 'Shown before · ' + (TEMPLATES[sh.template]?.name ?? ''), icon: 'rundown', run: () => reuse(sh) })),
     ...all.map((t) => ({ id: 'tpl-' + t.key, label: `Add ${t.name}`, hint: '#' + t.nums.join('/'), icon: 'plus', keywords: CATEGORIES[t.category], run: () => add(t.key) })),
   ];
@@ -844,14 +845,13 @@ function App() {
           </div>
         </Win>
 
-        <Win {...winProps('templates')} badge={items.length ? String(items.length) : undefined}>
-          <div class="ltabs" role="tablist" aria-label="Templates and Rundown">
+        <Win {...winProps('rundown')} badge={items.length ? String(items.length) : undefined}>
+          <div class="ltabs" role="tablist" aria-label="Rundown and graphics shown before">
             <button role="tab" aria-selected={ltab === 'rundown'} class={'ltab' + (ltab === 'rundown' ? ' on' : '')} onClick={() => setLtab('rundown')}>Rundown{items.length ? <span class="lc">{items.length}</span> : null}</button>
             <button role="tab" aria-selected={ltab === 'shown'} class={'ltab' + (ltab === 'shown' ? ' on' : '')} onClick={() => setLtab('shown')}>Shown before{shown.length ? <span class="lc">{shown.length}</span> : null}</button>
-            <button role="tab" aria-selected={ltab === 'templates'} class={'ltab' + (ltab === 'templates' ? ' on' : '')} onClick={() => setLtab('templates')}>Templates<span class="lc">{all.length}</span></button>
           </div>
           {ltab === 'rundown' && <>
-            {items.length === 0 && <p class="empty">No items yet. Add one from <button class="linkbtn" onClick={() => setLtab('templates')}>Templates</button>, or use one again from <button class="linkbtn" onClick={() => setLtab('shown')}>Shown before</button>.</p>}
+            {items.length === 0 && <p class="empty">No items yet. Add one from <button class="linkbtn" onClick={() => openWin('templates')}>Templates</button>, or use one again from <button class="linkbtn" onClick={() => setLtab('shown')}>Shown before</button>.</p>}
             <ol class="items">
               {items.map((x, i) => (
                 <li class={'spot' + (x.state === 'on' ? ' on' : '')} aria-current={x.id === sel}>
@@ -887,7 +887,10 @@ function App() {
             </ol>
             {shown.length > 0 && <button class="btn sm ghost" onClick={() => { if (confirm('Clear the whole Shown before list on this device?')) setShown([]); }}>Clear list</button>}
           </>}
-          {ltab === 'templates' && <nav aria-label="Templates">
+        </Win>
+
+        <Win {...winProps('templates')} badge={String(all.length)}>
+          <nav aria-label="Templates">
             <input class="search" type="search" placeholder="Find a template or number" value={find} onInput={(e) => setFind(e.currentTarget.value)} aria-label="Find a template" />
             {cats.map((c) => (
               <div class="cat">
@@ -900,7 +903,7 @@ function App() {
               </div>
             ))}
             {!cats.length && <p class="empty">No template matches “{find}”.</p>}
-          </nav>}
+          </nav>
         </Win>
 
         <Win {...winProps('editor')} live={it?.state === 'on'} badge={it?.state === 'on' ? 'ON SCREEN' : undefined}>
