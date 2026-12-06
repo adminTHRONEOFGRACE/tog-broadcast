@@ -487,7 +487,7 @@ const WINS: { id: WinId; title: string; icon: string }[] = [
 const ukTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /** A live preview that leans towards the pointer (3D), with a moving border while that screen has a graphic on it. */
-function Monitor({ o, doc, links, count, live, calm, clear, remove }: { o: OutputId; doc: Doc; links: Links | null; count: number; live: boolean; calm: boolean; clear: () => void; remove: (id: string) => void }) {
+function Monitor({ o, doc, links, count, live, calm, clear, remove, select, selected }: { o: OutputId; doc: Doc; links: Links | null; count: number; live: boolean; calm: boolean; clear: () => void; remove: (id: string) => void; select: (id: string) => void; selected: (string | null)[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const tilt = (e: PointerEvent) => {
     if (calm || e.pointerType !== 'mouse' || !ref.current) return;
@@ -510,7 +510,10 @@ function Monitor({ o, doc, links, count, live, calm, clear, remove }: { o: Outpu
         <button class="btn sm hide" onClick={clear} disabled={!showing.length}>Clear {OUTPUT_LABEL[o]}</button></div>
       <ul class="onscreen" aria-label={`On ${OUTPUT_LABEL[o]} now`}>
         {showing.length ? showing.map((it) => (
-          <li key={it.id}><span class="os-name" title={label(it)}>{label(it)}</span><small>{(TEMPLATES[it.template]?.name ?? it.template) === label(it) ? '' : TEMPLATES[it.template]?.name ?? it.template}</small>
+          <li key={it.id} aria-current={selected.includes(it.id)}>
+            <button type="button" class="os-pick" onClick={() => select(it.id)} title={`Edit “${label(it)}” in the Editor`}>
+              <span class="os-name">{label(it)}</span><small>{(TEMPLATES[it.template]?.name ?? it.template) === label(it) ? '' : TEMPLATES[it.template]?.name ?? it.template}</small>
+            </button>
             <button type="button" class="os-x" onClick={() => remove(it.id)} title={`Take “${label(it)}” off ${OUTPUT_LABEL[o]}`} aria-label={`Take ${label(it)} off ${OUTPUT_LABEL[o]}`}>✕</button></li>
         )) : <li class="os-none">Nothing on screen</li>}
       </ul>
@@ -851,7 +854,8 @@ function App() {
         <Win {...winProps('screens')} live={liveOn.obs || liveOn.freeshow || liveOn.stage} badge={liveOn.obs ? 'ON AIR' : undefined}
           actions={<button type="button" class="btn sm hide" disabled={!anyOn} onClick={() => { if (confirm('Clear all screens? Everything comes off OBS, FreeShow and Stage.')) clear('all'); }}>Clear all</button>}>
           <div class="mons">
-            {OUTPUTS.map((o) => <Monitor o={o} doc={doc} links={links} count={presence.displays[o] ?? 0} live={liveOn[o]} calm={calm} clear={() => clear(o)} remove={(id) => sync.send({ t: 'hide', itemId: id, output: o })} />)}
+            {OUTPUTS.map((o) => <Monitor o={o} doc={doc} links={links} count={presence.displays[o] ?? 0} live={liveOn[o]} calm={calm} clear={() => clear(o)} remove={(id) => sync.send({ t: 'hide', itemId: id, output: o })}
+              select={(id) => { setSel(id); openWin('editor'); }} selected={split ? [selA, selB] : [selA]} />)}
           </div>
         </Win>
 
