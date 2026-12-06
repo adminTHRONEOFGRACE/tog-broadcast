@@ -134,9 +134,38 @@ export function takeOps(s: State, itemId: string, tick: Tick, now: number): Op[]
     for (const r of rivals.slice(0, Math.max(0, extra))) off.add(r.id);
   }
   for (const id of off) ops.push({ path: ['items', id, 'state'], value: 'off', hlc: tick() });
+  ops.push(...keepOrderOps(s, it, off, tick));
   ops.push({ path: ['items', itemId, 'takenAt'], value: now, hlc: tick() });
   ops.push({ path: ['items', itemId, 'state'], value: 'on', hlc: tick() });
   return ops;
+}
+
+/** On a screen whose front/back order was set by hand, a newly shown graphic keeps that order: it goes in just in
+ *  front of the last arranged graphic whose usual layer is at or behind its own (so a background still goes to the
+ *  back and a sting to the front), and the screen is renumbered. Screens in their usual order are left alone, and so
+ *  is a graphic that already has its own place there. */
+function keepOrderOps(s: State, it: Item, off: Set<string>, tick: Tick): Op[] {
+  if (EMERGENCY.has(it.template)) return [];
+  const next = new Map<string, Partial<Record<OutputId, number>>>();
+  const layerOf = (x: Item) => next.get(x.id) ?? { ...(x.layer ?? {}) };
+  for (const o of OUTPUTS) {
+    if (!it.targets[o] || it.layer?.[o] !== undefined) continue;
+    const stack = Object.values(s.items)
+      .filter((x) => isItem(x) && x.id !== it.id && x.state === 'on' && x.targets[o] && !off.has(x.id) && !EMERGENCY.has(x.template))
+      .sort((a, b) => layerZ(a, o) - layerZ(b, o) || a.takenAt - b.takenAt);
+    if (!stack.some((x) => x.layer?.[o] !== undefined)) continue;
+    const own = SLOT_Z[it.slot];
+    let at = 0;
+    stack.forEach((x, i) => { if (SLOT_Z[x.slot] <= own) at = i + 1; });
+    stack.splice(at, 0, it);
+    stack.forEach((x, i) => {
+      const l = layerOf(x);
+      if (l[o] === (i + 1) * 10) return;
+      l[o] = (i + 1) * 10;
+      next.set(x.id, l);
+    });
+  }
+  return [...next].map(([id, l]) => ({ path: ['items', id, 'layer'], value: l, hlc: tick() }));
 }
 
 /** Hide an item. With an output, take it off that screen only: if it is also showing on another switched-on

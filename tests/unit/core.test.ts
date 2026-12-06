@@ -172,6 +172,32 @@ describe('take and clear', () => {
     expect(ids()).toEqual(['pastor0001', 'corner0001']);
   });
 
+  test('a newly shown graphic keeps the front/back order set by hand', () => {
+    const { r, add } = room();
+    add('lowerThird.pastor', 'pastor0001');
+    add('kit.cornerLogo', 'corner0001');
+    add('kit.motionBg', 'motion0001');
+    add('kit.transitionIris', 'sting00001');
+    for (const id of ['pastor0001', 'corner0001', 'motion0001', 'sting00001']) r.doc.state.items[id].targets = { obs: true, freeshow: false, stage: false };
+    const ids = () => stackOn(r.doc.state, 'obs').map((i) => i.id);
+    r.handle({ v: 1, t: 'take', itemId: 'pastor0001' }, 't');
+    r.handle({ v: 1, t: 'take', itemId: 'corner0001' }, 't');
+    // usual order untouched: showing does not add layer numbers
+    expect(r.doc.state.items.pastor0001.layer).toBeUndefined();
+    // the operator puts the logo behind the name strap
+    r.handle({ v: 1, t: 'patch', ops: [{ path: ['items', 'corner0001', 'layer'], value: { obs: 10 }, hlc: '' }, { path: ['items', 'pastor0001', 'layer'], value: { obs: 20 }, hlc: '' }] }, 't');
+    expect(ids()).toEqual(['corner0001', 'pastor0001']);
+    // a background goes to the back, a sting to the front; the logo stays behind the name strap
+    r.handle({ v: 1, t: 'take', itemId: 'motion0001' }, 't');
+    expect(ids()).toEqual(['motion0001', 'corner0001', 'pastor0001']);
+    r.handle({ v: 1, t: 'take', itemId: 'sting00001' }, 't');
+    expect(ids()).toEqual(['motion0001', 'corner0001', 'pastor0001', 'sting00001']);
+    // hidden and shown again: it keeps its place
+    r.handle({ v: 1, t: 'hide', itemId: 'corner0001' }, 't');
+    r.handle({ v: 1, t: 'take', itemId: 'corner0001' }, 't');
+    expect(ids()).toEqual(['motion0001', 'corner0001', 'pastor0001', 'sting00001']);
+  });
+
   test('next/previous stay inside the lyrics', () => {
     const { r, add } = room();
     add('lyrics.ltWorship', 'lyrics0001');

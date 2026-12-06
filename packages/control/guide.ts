@@ -97,7 +97,7 @@ export const GUIDE: Section[] = [
       '2. Under the SHOW and Hide buttons, find the Move and resize on screen bar. If it is folded, press Show (▾) on it.',
       '3. Choose the screen: OBS, FreeShow or Stage. Tick Same on every screen to move it on all three together.',
       '- Graphic (top of the bar): pick any graphic on that screen to move or resize it, not only the one in the editor. Back to the editor’s graphic returns to it.',
-      '- In front / behind (bottom of the bar, when two or more graphics are on that screen): the list runs front to back. ⤒ brings one to the front, ↑ forward, ↓ backward, ⤓ to the back. Tap a name to move that one. Usual order puts them back. An emergency notice always stays in front.',
+      '- In front / behind (bottom of the bar, when two or more graphics are on that screen): the list runs front to back. ⤒ brings one to the front, ↑ forward, ↓ backward, ⤓ to the back. Tap a name to move that one. Usual order puts them back. Graphics you show afterwards keep your order: each goes in where its kind normally sits (a background at the back, a sting in front) without moving the others. An emergency notice always stays in front.',
       '4. Drag the picture: the graphic follows your finger or mouse on the real screen straight away.',
       '- The arrows move it 10 pixels at a time. On a laptop, click the picture, then use the arrow keys (hold Shift for 50).',
       '- Size makes it smaller or bigger, from 30% to 250%. It grows from its own middle.',
