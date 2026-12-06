@@ -106,10 +106,12 @@ export class RoomCore {
         ops = takeOps(s, m.itemId, tick, now);
         what = 'showed ' + this.name(m.itemId);
         break;
-      case 'hide':
-        ops = hideOps(s, m.itemId, tick);
-        what = 'hid ' + this.name(m.itemId);
+      case 'hide': {
+        if (m.output !== undefined && !(m.output in OUTPUT_LABEL)) return { ops: [] };
+        ops = hideOps(s, m.itemId, tick, m.output);
+        what = m.output ? `took ${this.name(m.itemId)} off ${OUTPUT_LABEL[m.output]}` : 'hid ' + this.name(m.itemId);
         break;
+      }
       case 'clear':
         if (m.output !== 'all' && !(m.output in OUTPUT_LABEL)) return { ops: [] };
         ops = clearOps(s, m.output, tick);

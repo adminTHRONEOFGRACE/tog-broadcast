@@ -139,8 +139,17 @@ export function takeOps(s: State, itemId: string, tick: Tick, now: number): Op[]
   return ops;
 }
 
-export function hideOps(s: State, itemId: string, tick: Tick): Op[] {
-  return s.items[itemId] ? [{ path: ['items', itemId, 'state'], value: 'off', hlc: tick() }] : [];
+/** Hide an item. With an output, take it off that screen only: if it is also showing on another switched-on
+ *  screen it stays there (that screen is untargeted), otherwise it goes off, the same as Clear does per screen. */
+export function hideOps(s: State, itemId: string, tick: Tick, output?: OutputId): Op[] {
+  const it = s.items[itemId];
+  if (!it) return [];
+  if (output && isItem(it) && it.state === 'on') {
+    if (!it.targets[output]) return [];
+    const others = OUTPUTS.filter((o) => o !== output && it.targets[o] && s.outputs[o].enabled);
+    if (others.length) return [{ path: ['items', itemId, 'targets', output], value: false, hlc: tick() }];
+  }
+  return [{ path: ['items', itemId, 'state'], value: 'off', hlc: tick() }];
 }
 
 /** Clear one output (or all). An item also showing elsewhere is only switched off for this output. */

@@ -12,7 +12,7 @@ export type ClientMsg =
   | { v: 1; t: 'ping'; at: number }
   | { v: 1; t: 'patch'; ops: Op[] }
   | { v: 1; t: 'take'; itemId: string }
-  | { v: 1; t: 'hide'; itemId: string }
+  | { v: 1; t: 'hide'; itemId: string; output?: OutputId }
   | { v: 1; t: 'clear'; output: OutputId | 'all' }
   | { v: 1; t: 'step'; itemId: string; dir: 1 | -1 }
   | { v: 1; t: 'timer'; action: TimerAction; value?: number }

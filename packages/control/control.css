@@ -96,6 +96,14 @@ kbd{font:600 11px/1 ui-monospace,Menlo,monospace;padding:3px 6px;border-radius:6
 .mon .bar{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
 .mon .bar b{font:800 15px var(--head)}.mon .bar small{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
 .mon .bar .btn{margin-left:auto}
+.onscreen{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;max-height:168px;overflow:auto}
+.onscreen li{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 6px 5px 10px;border-radius:9px;background:var(--card2);border:1px solid var(--line2)}
+.onscreen .os-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.onscreen small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.onscreen .os-x{flex:none;width:28px;height:28px;border-radius:7px;border:1px solid #ff6b5f66;background:rgba(215,25,32,.18);color:#fff;font-size:13px;cursor:pointer}
+.onscreen .os-x:hover,.onscreen .os-x:focus-visible{background:rgba(215,25,32,.45)}
+.onscreen li.os-none{background:none;border-style:dashed;color:var(--muted);font-size:13px}
+.wact{margin-left:auto;display:inline-flex;gap:6px}.wbadge+.wact{margin-left:8px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#888}.dot.ok{background:var(--green2)}.dot.bad{background:var(--red)}
 
 /* ---------- controls ---------- */

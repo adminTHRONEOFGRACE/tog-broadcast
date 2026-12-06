@@ -133,6 +133,24 @@ describe('take and clear', () => {
     expect(visibleOn(r.doc.state, 'freeshow').length).toBe(0);
   });
 
+  test('one graphic can be taken off one screen, leaving the others', () => {
+    const { r, add } = room();
+    add('lowerThird.pastor', 'pastor0001');
+    add('lowerThird.pastor', 'pastor0002');
+    r.handle({ v: 1, t: 'take', itemId: 'pastor0001' }, 't');
+    r.handle({ v: 1, t: 'hide', itemId: 'pastor0001', output: 'obs' }, 't');
+    expect(visibleOn(r.doc.state, 'obs').length).toBe(0);
+    expect(visibleOn(r.doc.state, 'freeshow').map((i) => i.id)).toEqual(['pastor0001']);
+    // last screen it is on: it goes off altogether
+    r.handle({ v: 1, t: 'hide', itemId: 'pastor0001', output: 'freeshow' }, 't');
+    expect(r.doc.state.items.pastor0001.state).toBe('off');
+    // a bad screen name changes nothing; a screen it is not on changes nothing
+    expect(r.handle({ v: 1, t: 'hide', itemId: 'pastor0002', output: 'nope' as any }, 't').ops).toEqual([]);
+    r.handle({ v: 1, t: 'take', itemId: 'pastor0002' }, 't');
+    r.handle({ v: 1, t: 'hide', itemId: 'pastor0001', output: 'obs' }, 't');
+    expect(r.doc.state.items.pastor0002.state).toBe('on');
+  });
+
   test('next/previous stay inside the lyrics', () => {
     const { r, add } = room();
     add('lyrics.ltWorship', 'lyrics0001');

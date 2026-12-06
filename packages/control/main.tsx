@@ -487,7 +487,7 @@ const WINS: { id: WinId; title: string; icon: string }[] = [
 const ukTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /** A live preview that leans towards the pointer (3D), with a moving border while that screen has a graphic on it. */
-function Monitor({ o, doc, links, count, live, calm, clear }: { o: OutputId; doc: Doc; links: Links | null; count: number; live: boolean; calm: boolean; clear: () => void }) {
+function Monitor({ o, doc, links, count, live, calm, clear, remove }: { o: OutputId; doc: Doc; links: Links | null; count: number; live: boolean; calm: boolean; clear: () => void; remove: (id: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const tilt = (e: PointerEvent) => {
     if (calm || e.pointerType !== 'mouse' || !ref.current) return;
@@ -497,6 +497,8 @@ function Monitor({ o, doc, links, count, live, calm, clear }: { o: OutputId; doc
   };
   const reset = () => { ref.current?.style.setProperty('--rx', '0deg'); ref.current?.style.setProperty('--ry', '0deg'); };
   const on = doc.state.outputs[o].enabled;
+  // Everything taken to this screen, bottom layer first (also while the screen is switched off or blacked out).
+  const showing = Object.values(doc.state.items).filter((it) => isItem(it) && it.state === 'on' && it.targets[o]).sort((a, b) => a.takenAt - b.takenAt);
   return (
     <div class={'mon' + (on ? '' : ' off') + (live ? ' live' : '')}>
       <div class="mon-3d" ref={ref} onPointerMove={tilt} onPointerLeave={reset}>
@@ -505,7 +507,13 @@ function Monitor({ o, doc, links, count, live, calm, clear }: { o: OutputId; doc
         {live && <span class="livetag">ON AIR</span>}
       </div>
       <div class="bar"><b>{OUTPUT_LABEL[o]}</b><small><i class={'dot ' + (count ? 'ok' : 'bad')} />{count ? `${count} connected` : 'not connected'}{on ? '' : ' · switched off'}</small>
-        <button class="btn sm hide" onClick={clear}>Clear {OUTPUT_LABEL[o]}</button></div>
+        <button class="btn sm hide" onClick={clear} disabled={!showing.length}>Clear {OUTPUT_LABEL[o]}</button></div>
+      <ul class="onscreen" aria-label={`On ${OUTPUT_LABEL[o]} now`}>
+        {showing.length ? showing.map((it) => (
+          <li key={it.id}><span class="os-name" title={label(it)}>{label(it)}</span><small>{(TEMPLATES[it.template]?.name ?? it.template) === label(it) ? '' : TEMPLATES[it.template]?.name ?? it.template}</small>
+            <button type="button" class="os-x" onClick={() => remove(it.id)} title={`Take “${label(it)}” off ${OUTPUT_LABEL[o]}`} aria-label={`Take ${label(it)} off ${OUTPUT_LABEL[o]}`}>✕</button></li>
+        )) : <li class="os-none">Nothing on screen</li>}
+      </ul>
     </div>
   );
 }
@@ -776,6 +784,7 @@ function App() {
   if (!doc) return <><Wallpaper calm={calm} /><Boot /></>;
 
   const screens = Object.values(presence.displays).reduce((a, b) => a + (b ?? 0), 0);
+  const anyOn = Object.values(doc.state.items).some((it) => isItem(it) && it.state === 'on');
   const liveOn = Object.fromEntries(OUTPUTS.map((o) => [o, visibleOn(doc.state, o).length > 0])) as Record<OutputId, boolean>;
   const q = find.trim().toLowerCase();
   // #228 is filled by the FreeShow link and run from its own panel, so it isn't offered here.
@@ -839,9 +848,10 @@ function App() {
       </header>
 
       <main class={'desk' + (wins.max ? ' has-max' : '')} aria-label="Broadcast OS desktop">
-        <Win {...winProps('screens')} live={liveOn.obs || liveOn.freeshow || liveOn.stage} badge={liveOn.obs ? 'ON AIR' : undefined}>
+        <Win {...winProps('screens')} live={liveOn.obs || liveOn.freeshow || liveOn.stage} badge={liveOn.obs ? 'ON AIR' : undefined}
+          actions={<button type="button" class="btn sm hide" disabled={!anyOn} onClick={() => { if (confirm('Clear all screens? Everything comes off OBS, FreeShow and Stage.')) clear('all'); }}>Clear all</button>}>
           <div class="mons">
-            {OUTPUTS.map((o) => <Monitor o={o} doc={doc} links={links} count={presence.displays[o] ?? 0} live={liveOn[o]} calm={calm} clear={() => clear(o)} />)}
+            {OUTPUTS.map((o) => <Monitor o={o} doc={doc} links={links} count={presence.displays[o] ?? 0} live={liveOn[o]} calm={calm} clear={() => clear(o)} remove={(id) => sync.send({ t: 'hide', itemId: id, output: o })} />)}
           </div>
         </Win>
 

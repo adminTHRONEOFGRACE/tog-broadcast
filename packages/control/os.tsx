@@ -131,8 +131,10 @@ export interface WinState { closed: WinId[]; folded: WinId[]; max: WinId | null;
 export const FREE_MIN_WIDTH = 900;
 const MIN_W = 280, MIN_H = 140;
 
-export function Win({ id, title, icon, state, setState, children, live, badge }: {
+export function Win({ id, title, icon, state, setState, children, live, badge, actions }: {
   id: WinId; title: string; icon: string; state: WinState; setState: (s: WinState) => void; children: ComponentChildren; live?: boolean; badge?: string;
+  /** buttons in the title bar, e.g. Clear all screens */
+  actions?: ComponentChildren;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [drag, setDrag] = useState<Geo | null>(null); // while moving or resizing, before it is saved
@@ -195,6 +197,7 @@ export function Win({ id, title, icon, state, setState, children, live, badge }:
         </span>
         <h2 id={'wt-' + id}><Icon n={icon} size={16} />{title}</h2>
         {badge && <span class="wbadge">{badge}</span>}
+        {actions && <span class="wact">{actions}</span>}
         {state.geo?.[id] && wide && !max && <button type="button" class="wreset" onClick={reset} title="Put this window back in its place" aria-label={`Put ${title} back in its place`}>↺</button>}
       </header>
       {!folded && <div class="wbody">{children}</div>}
