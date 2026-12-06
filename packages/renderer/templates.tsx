@@ -1,6 +1,6 @@
 // Template components. Preact escapes all text, so nothing typed on the control page can inject HTML.
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { lines, pages } from '../core/templates';
+import { KIT_MEDIA, lines, pages } from '../core/templates';
 import { fmt, timerView } from '../core/timer';
 import { londonTimeToday, londonToEpoch } from '../core/uktime';
 import type { Item, OutputId, State } from '../core/types';
@@ -234,6 +234,25 @@ function Timer({ d, c, it }: { d: D; c: Ctx; it: Item }) {
   );
 }
 
+/** FreeShow & OBS Kit overlays: the kit's own 3D videos (see KIT_MEDIA). A new mount plays from the start. */
+function Kit({ preset, d }: { preset: string; d: D }) {
+  const m = KIT_MEDIA[preset];
+  if (!m) return null;
+  const src = '/kit/' + m.file;
+  const media = m.still ? <img src={src} alt="" class="kitm" /> : <video src={src} class="kitm" autoplay muted playsInline loop={m.loop} preload="auto" />;
+  if (preset === 'cornerLogo3D' || preset === 'cornerLogo') return <div class={'kitcorner ' + (d.corner || 'tr')} data-part="logo">{media}</div>;
+  if (preset === 'lowerThird3D') {
+    return (
+      <div class="kitfull">
+        {media}
+        <div class="kitname txt" data-part="name">{s(d.name)}</div>
+        {d.title ? <div class="kittitle txt" data-part="role">{s(d.title)}</div> : null}
+      </div>
+    );
+  }
+  return <div class="kitfull">{media}</div>;
+}
+
 export function render(it: Item, c: Ctx) {
   const d = it.data as D;
   switch (it.template) {
@@ -257,6 +276,7 @@ export function render(it: Item, c: Ctx) {
         return <Frame preset={it.template.slice(6)} d={d} now={c.now} safe={sa} />;
       }
       if (it.template.startsWith('timer.')) return <Timer d={d} c={c} it={it} />;
+      if (it.template.startsWith('kit.')) return <Kit preset={it.template.slice(4)} d={d} />;
       if (it.template.startsWith('ticker.')) return <Ticker d={d} preset={it.template.slice(7)} now={c.now} />;
       return null;
   }

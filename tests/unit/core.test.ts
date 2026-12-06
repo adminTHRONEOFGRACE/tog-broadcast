@@ -3,7 +3,7 @@ import { partsOf } from '../../packages/core/parts';
 import { Clock, compare, encode } from '../../packages/core/hlc';
 import { RoomCore } from '../../packages/core/room';
 import { applyOps, clearOps, makeItem, newDoc, takeOps, visibleOn, type Doc } from '../../packages/core/state';
-import { pages, TEMPLATE_LIST, TEMPLATES } from '../../packages/core/templates';
+import { KIT_MEDIA, pages, TEMPLATE_LIST, TEMPLATES } from '../../packages/core/templates';
 import { fmt, timerView } from '../../packages/core/timer';
 import { londonTimeToday, londonToEpoch } from '../../packages/core/uktime';
 import { checkWrite } from '../../packages/core/validate';
@@ -243,6 +243,16 @@ describe('templates and validation', () => {
       for (const f of t.fields) expect(f.key in t.defaults).toBe(true);
       expect(Object.keys(t.sampleData).length).toBeGreaterThan(0);
     }
+  });
+  test('FreeShow kit overlays: every kit preset has a template and its media file is bundled under public/kit', () => {
+    for (const [preset, m] of Object.entries(KIT_MEDIA)) {
+      expect(TEMPLATES['kit.' + preset]).toBeDefined();
+      expect(require('node:fs').existsSync(new URL('../../public/kit/' + m.file, import.meta.url))).toBe(true);
+    }
+    const kitNums = TEMPLATE_LIST.filter((t) => t.component === 'kit').flatMap((t) => t.nums);
+    const other = new Set(TEMPLATE_LIST.filter((t) => t.component !== 'kit').flatMap((t) => t.nums));
+    expect(kitNums.length).toBe(Object.keys(KIT_MEDIA).length);
+    for (const n of kitNums) expect(other.has(n)).toBe(false);
   });
   test('speaker timers #218–227 are all there, Stage only by default except #221', () => {
     for (let n = 218; n <= 227; n++) {
