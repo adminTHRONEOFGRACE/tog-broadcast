@@ -5,7 +5,7 @@ import './control.css';
 import { Sync, type Status } from '../core/client';
 import type { LinkStatus, LogEntry, Presence } from '../core/protocol';
 import { FREESHOW_ITEM } from '../core/room';
-import { isItem, makeItem, type Doc } from '../core/state';
+import { isItem, makeItem, stackOn, type Doc } from '../core/state';
 import { CATEGORIES, TEMPLATE_LIST, TEMPLATES, type Field } from '../core/templates';
 import { fmt, timerView } from '../core/timer';
 import { CAM_DEFAULTS, OUTPUT_LABEL, OUTPUTS, POS_LIMITS, type Item, type OutputId, type Pos } from '../core/types';
@@ -83,8 +83,12 @@ const clampPos = (p: Pos): Pos => ({
 
 /** Move and resize: drag the graphic on a live picture of the screen. Saved per screen; "Same on every screen" moves all three.
  *  "What to move" picks the whole graphic or one of its parts (name, title, time…), which then moves on its own. */
-function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links | null }) {
-  const firstOn = OUTPUTS.find((o) => it.targets[o]) || 'obs';
+function PositionPanel({ it: base, doc, sync, links }: { it: Item; doc: Doc; sync: Sync; links: Links | null }) {
+  const firstOn = OUTPUTS.find((o) => base.targets[o]) || 'obs';
+  // Which graphic to move: the one open in the editor, or any other graphic on the screen picked below.
+  const [pickId, setPickId] = useState(base.id);
+  const picked = doc.state.items[pickId];
+  const it = isItem(picked) ? picked : base;
   const partList = partsOf(it.template);
   const [part, setPart] = useState<string>(''); // '' = the whole graphic
   const posOf = (o: OutputId, k = part): Pos | undefined => (k ? it.parts?.[o]?.[k] : it.pos?.[o]);
@@ -101,6 +105,30 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
   const anyMoved = OUTPUTS.some((o) => !samePos(it.pos?.[o], POS0)) || partList.some((p) => partMoved(p.key));
   // Open or closed stays as the operator left it (on this device), so it can be tucked away after moving.
   const [open, setOpen] = useLocal<boolean>('tog-bos-move-open', true);
+  useEffect(() => setPart(''), [it.id]); // parts differ between graphics
+
+  // Front to back on the screen picked (front first, as people read a layer list).
+  const stack = stackOn(doc.state, screen);
+  const front = stack.slice().reverse();
+  const choices = [base, ...front.filter((x) => x.id !== base.id)];
+  const restack = (order: Item[] | null) => { // back first; null = back to the usual order
+    const ops = (order ?? stack).map((x, i) => {
+      const next = { ...(x.layer ?? {}) };
+      for (const o of all ? OUTPUTS : [screen]) { if (order) next[o] = (i + 1) * 10; else delete next[o]; }
+      return { path: ['items', x.id, 'layer'], value: next, hlc: '' };
+    });
+    if (ops.length) sync.send({ t: 'patch', ops });
+  };
+  const shift = (id: string, dir: 1 | -1 | 'front' | 'back') => {
+    const order = stack.slice();
+    const i = order.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    const [x] = order.splice(i, 1);
+    const j = dir === 'front' ? order.length : dir === 'back' ? 0 : Math.min(order.length, Math.max(0, i + dir));
+    order.splice(j, 0, x);
+    restack(order);
+  };
+  const ordered = stack.some((x) => x.layer?.[screen] !== undefined);
 
   // Outline the chosen part on the screen picture (same-origin page, so a style rule is added to it).
   useEffect(() => {
@@ -172,6 +200,13 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
         <span class="postog">{open ? 'Hide' : 'Show'}<i aria-hidden="true">{open ? '▴' : '▾'}</i></span>
       </button>
       {open && <div id={'pos-' + it.id}>
+      <div class="row pos-pick">
+        <span class="routel">Graphic</span>
+        <select value={it.id} onChange={(e) => setPickId(e.currentTarget.value)} aria-label="Which graphic to move and resize">
+          {choices.map((x) => <option value={x.id}>{label(x)}{x.id === base.id ? ' (in the editor)' : ''}{x.state === 'on' && x.targets[screen] ? '' : ' · not on ' + OUTPUT_LABEL[screen]}</option>)}
+        </select>
+        {it.id !== base.id && <button type="button" class="btn sm ghost" onClick={() => setPickId(base.id)}>Back to the editor's graphic</button>}
+      </div>
       {partList.length > 0 && <div class="row pos-parts" role="radiogroup" aria-label="What to move">
         <span class="routel">What to move</span>
         <button type="button" role="radio" aria-checked={!part} class={'chip' + (!part ? ' on' : '')} onClick={() => setPart('')}>Whole graphic{OUTPUTS.some((o) => !samePos(it.pos?.[o], POS0)) ? ' •' : ''}</button>
@@ -198,6 +233,24 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
         <button class="btn sm ghost" disabled={!moved} onClick={() => save(null)}>Reset{part ? ' ' + partLabel.toLowerCase() : ''}{all ? '' : ' on ' + OUTPUT_LABEL[screen]}</button>
         {partList.length > 0 && <button class="btn sm ghost" disabled={!anyMoved} onClick={resetEverything}>Reset everything</button>}
       </div>
+      {front.length > 1 && <div class="layers">
+        <div class="row" style="justify-content:space-between">
+          <span class="routel">In front / behind on {all ? 'every screen' : OUTPUT_LABEL[screen]}</span>
+          <button type="button" class="btn sm ghost" disabled={!ordered} onClick={() => restack(null)}>Usual order</button>
+        </div>
+        <ol aria-label={`Graphics on ${OUTPUT_LABEL[screen]}, front first`}>
+          {front.map((x, i) => (
+            <li key={x.id} class={x.id === it.id ? 'on' : ''}>
+              <button type="button" class="ly-name" onClick={() => setPickId(x.id)} aria-pressed={x.id === it.id} title="Move and resize this one">
+                <small>{i === 0 ? 'Front' : i === front.length - 1 ? 'Back' : String(i + 1)}</small>{label(x)}</button>
+              <button type="button" class="btn sm" disabled={i === 0} onClick={() => shift(x.id, 'front')} title="Bring to front" aria-label={`Bring ${label(x)} to the front`}>⤒</button>
+              <button type="button" class="btn sm" disabled={i === 0} onClick={() => shift(x.id, 1)} title="Bring forward" aria-label={`Bring ${label(x)} forward`}>↑</button>
+              <button type="button" class="btn sm" disabled={i === front.length - 1} onClick={() => shift(x.id, -1)} title="Send backward" aria-label={`Send ${label(x)} backward`}>↓</button>
+              <button type="button" class="btn sm" disabled={i === front.length - 1} onClick={() => shift(x.id, 'back')} title="Send to back" aria-label={`Send ${label(x)} to the back`}>⤓</button>
+            </li>
+          ))}
+        </ol>
+      </div>}
       </div>}
     </section>
   );
@@ -377,7 +430,6 @@ function FreeShowPanel({ doc, sync, st, select }: { doc: Doc; sync: Sync; st: Li
       </div>
       <label class="field" style="margin:10px 0 0"><span>OBS source name for FreeShow NDI</span>
         <input value={link.ndiSource} maxLength={80} onChange={(e) => set('ndiSource', e.currentTarget.value)} /></label>
-      <ObsTransitions doc={doc} sync={sync} st={st} />
     </section>
   );
 }
@@ -386,34 +438,30 @@ function FreeShowPanel({ doc, sync, st, select }: { doc: Doc; sync: Sync; st: Li
 const KIT_TRANSITIONS = ['TOG Stinger', 'TOG Stinger – Gold Iris', 'TOG Stinger – Brand Bars', 'TOG Stinger – Light Sweep'];
 const trLabel = (n: string) => (n === 'TOG Stinger' ? 'TOG Stinger – Brand Wipe' : n);
 
-/** OBS scene transition: which stinger (or Fade / Cut) OBS uses when it changes scene. The link program sets it. */
-function ObsTransitions({ doc, sync, st }: { doc: Doc; sync: Sync; st: LinkState }) {
-  const link = doc.state.link;
+/** OBS scene transition, under the OBS preview: which stinger (or Fade / Cut) OBS plays when it changes scene.
+ *  The FreeShow link program (1.2.0+) reads OBS's list and sets the one picked here. */
+function ObsTransitionSelect({ doc, sync, st }: { doc: Doc; sync: Sync; st: LinkState }) {
   const ready = !!st?.connected && st.obs !== 'off' && st.obs !== 'unreachable' && st.obs !== 'unauthorised';
   const list = ready && st?.transitions?.length ? st.transitions : null;
-  const cur = list ? st?.transition : undefined;
-  const asked = link?.obsTransition || '';
-  const pick = (name: string) => sync.send({ t: 'patch', ops: [
+  const cur = list ? st?.transition ?? '' : '';
+  const asked = doc.state.link?.obsTransition || '';
+  const why = list ? `What OBS plays when it changes scene${list.some((n) => KIT_TRANSITIONS.slice(1).includes(n)) ? '' : '. Gold Iris, Brand Bars and Light Sweep come with the latest OBS kit scene collection'}.`
+    : !st?.connected ? 'Needs the FreeShow link program running, connected to OBS.'
+    : st.obs !== 'ok' && st.obs !== 'source-missing' ? 'The FreeShow link is not connected to OBS.'
+    : 'Update the FreeShow link program to version 1.2.0 or later to pick the transition here.';
+  const pick = (name: string) => name && sync.send({ t: 'patch', ops: [
     { path: ['link', 'obsTransition'], value: name, hlc: '' },
     { path: ['link', 'obsTransitionAt'], value: Date.now(), hlc: '' },
   ] });
-  const names = list ?? KIT_TRANSITIONS;
   return (
-    <div class="obstr">
-      <h4>OBS scene transition</h4>
-      <p class="note">What OBS plays when it changes scene.{cur ? <> Now: <b>{trLabel(cur)}</b>.</> : ''}</p>
-      <div class="row wrap" role="group" aria-label="OBS scene transition">
-        {names.map((n) => (
-          <button type="button" class="chip" aria-pressed={cur === n} disabled={!list} onClick={() => pick(n)}
-            title={list ? `Use “${trLabel(n)}” when OBS changes scene` : undefined}>{trLabel(n)}</button>
-        ))}
-      </div>
-      {!list && <p class="note">{!st?.connected ? 'Needs the FreeShow link program running, connected to OBS.'
-        : st.obs !== 'ok' && st.obs !== 'source-missing' ? 'The FreeShow link is not connected to OBS.'
-        : 'Update the FreeShow link program to version 1.2.0 or later to pick the transition here.'}</p>}
-      {list && asked && cur && asked !== cur && !list.includes(asked) && <p class="note">OBS has no transition called “{asked}”. Import the latest OBS kit scene collection to get the TOG stingers.</p>}
-      {list && !KIT_TRANSITIONS.slice(1).some((n) => list.includes(n)) && <p class="note">Gold Iris, Brand Bars and Light Sweep come with the latest OBS kit. Import its scene collection to add them.</p>}
-    </div>
+    <label class="obstr" title={why}>
+      <span>Transition</span>
+      <select disabled={!list} value={cur} onChange={(e) => pick(e.currentTarget.value)} aria-label="OBS scene transition">
+        {!list && <option value="">{asked ? trLabel(asked) : 'Not connected'}</option>}
+        {list && !list.includes(cur) && <option value="">Choose…</option>}
+        {(list ?? []).map((n) => <option value={n}>{trLabel(n)}</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -524,7 +572,7 @@ const WINS: { id: WinId; title: string; icon: string }[] = [
 const ukTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /** A live preview that leans towards the pointer (3D), with a moving border while that screen has a graphic on it. */
-function Monitor({ o, doc, links, count, live, calm, clear, remove, select, selected }: { o: OutputId; doc: Doc; links: Links | null; count: number; live: boolean; calm: boolean; clear: () => void; remove: (id: string) => void; select: (id: string) => void; selected: (string | null)[] }) {
+function Monitor({ o, doc, links, count, live, calm, clear, remove, select, selected, sync, st }: { o: OutputId; doc: Doc; links: Links | null; count: number; live: boolean; calm: boolean; clear: () => void; remove: (id: string) => void; select: (id: string) => void; selected: (string | null)[]; sync: Sync; st: LinkState }) {
   const ref = useRef<HTMLDivElement>(null);
   const tilt = (e: PointerEvent) => {
     if (calm || e.pointerType !== 'mouse' || !ref.current) return;
@@ -545,6 +593,7 @@ function Monitor({ o, doc, links, count, live, calm, clear, remove, select, sele
       </div>
       <div class="bar"><b>{OUTPUT_LABEL[o]}</b><small><i class={'dot ' + (count ? 'ok' : 'bad')} />{count ? `${count} connected` : 'not connected'}{on ? '' : ' · switched off'}</small>
         <button class="btn sm hide" onClick={clear} disabled={!showing.length}>Clear {OUTPUT_LABEL[o]}</button></div>
+      {o === 'obs' && <ObsTransitionSelect doc={doc} sync={sync} st={st} />}
       <ul class="onscreen" aria-label={`On ${OUTPUT_LABEL[o]} now`}>
         {showing.length ? showing.map((it) => (
           <li key={it.id} aria-current={selected.includes(it.id)}>
@@ -634,7 +683,7 @@ function EditorPane({ it, doc, sync, links, name, active, onFocus, onTake, onHid
             <button class="btn" disabled={!dirty} onClick={() => saveData()}>{dirty ? 'Save changes' : 'Saved'}</button>
           </div>
           <PreviewPanel key={'prev-' + it.id} it={it} draft={draft} doc={doc} compact={compact} />
-          {!compact && <PositionPanel key={it.id} it={it} sync={sync} links={links} />}
+          {!compact && <PositionPanel key={it.id} it={it} doc={doc} sync={sync} links={links} />}
           <label class="row" style="margin-bottom:14px;gap:8px"><input type="checkbox" checked={liveTyping} onChange={(e) => setLiveTyping(e.currentTarget.checked)} style="width:22px;height:22px" />Update on air as I type</label>
           {tpl.fields.map((f) => <FieldInput f={f} value={draft[f.key]} onInput={(v) => edit(f.key, v)} prefix={name === 'B' ? 'b-' : ''} />)}
           {it.template === 'bar.copyright' && !doc.state.settings.ccliLicence && <p class="note">Add the church's CCLI licence number in Settings so it shows on this bar.</p>}
@@ -929,7 +978,7 @@ function App() {
           actions={<button type="button" class="btn sm hide" disabled={!anyOn} onClick={() => { if (confirm('Clear all screens? Everything comes off OBS, FreeShow and Stage.')) clear('all'); }}>Clear all</button>}>
           <div class="mons">
             {OUTPUTS.map((o) => <Monitor o={o} doc={doc} links={links} count={presence.displays[o] ?? 0} live={liveOn[o]} calm={calm} clear={() => clear(o)} remove={(id) => sync.send({ t: 'hide', itemId: id, output: o })}
-              select={(id) => { setSel(id); openWin('editor'); }} selected={split ? [selA, selB] : [selA]} />)}
+              select={(id) => { setSel(id); openWin('editor'); }} selected={split ? [selA, selB] : [selA]} sync={sync} st={linkSt} />)}
           </div>
         </Win>
 

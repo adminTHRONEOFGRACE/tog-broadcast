@@ -52,6 +52,18 @@ function cleanTargets(v: unknown): Record<OutputId, boolean> | undefined {
 }
 
 /** A hand-set position for each screen. Numbers only, kept inside the stage; a screen left out keeps the template's place. */
+/** Layer numbers per screen: whole numbers 0–999. */
+export function cleanLayer(v: unknown): Partial<Record<OutputId, number>> | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const out: Partial<Record<OutputId, number>> = {};
+  for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
+    if (!isOut(k)) continue;
+    if (typeof n !== 'number' || !Number.isFinite(n)) return undefined;
+    out[k] = Math.round(Math.min(999, Math.max(0, n)));
+  }
+  return out;
+}
+
 export function cleanPos(v: unknown): Partial<Record<OutputId, Pos>> | undefined {
   if (v === null) return {};
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
@@ -125,6 +137,7 @@ export function checkWrite(path: unknown, value: unknown, items: Record<string, 
     if (b === 'targets' && path.length === 4 && isOut(c) && typeof value === 'boolean') return { path, value };
     if (b === 'order' && path.length === 3 && typeof value === 'number') return { path, value };
     if (b === 'pos' && path.length === 3) { const p = cleanPos(value); return p ? { path, value: p } : undefined; }
+    if (b === 'layer' && path.length === 3) { const l = cleanLayer(value); return l ? { path, value: l } : undefined; }
     if (b === 'parts' && path.length === 3) { const p = cleanParts(it.template, value); return p ? { path, value: p } : undefined; }
     if (b === 'state' && path.length === 3 && value === 'cued') return { path, value };
     return undefined;

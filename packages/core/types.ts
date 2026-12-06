@@ -53,6 +53,8 @@ export interface Item {
   pos?: Partial<Record<OutputId, Pos>>;
   /** parts of the graphic (name, title, time…) moved or resized on their own, per screen, by part key (core/parts.ts) */
   parts?: Partial<Record<OutputId, Record<string, Pos>>>;
+  /** front/back order set by hand on the control page, per screen (higher = in front); missing = the slot's usual place */
+  layer?: Partial<Record<OutputId, number>>;
   updatedBy: string;
 }
 
