@@ -132,7 +132,9 @@ Any graphic can be moved to another place on the screen, or made bigger or small
 
 1. Open the graphic in the Editor and press SHOW, so you can see it.
 2. Under the SHOW and Hide buttons, find the Move and resize on screen bar. If it is folded, press Show (▾) on it.
-3. Choose the screen: OBS, FreeShow or Stage. Untick Same on every screen to move it on that screen only.
+3. Choose the screen: OBS, FreeShow or Stage. Tick Same on every screen to move it on all three together.
+- Graphic (top of the bar): pick any graphic on that screen to move or resize it, not only the one in the editor. Back to the editor’s graphic returns to it.
+- In front / behind (bottom of the bar, when two or more graphics are on that screen): the list runs front to back. ⤒ brings one to the front, ↑ forward, ↓ backward, ⤓ to the back. Tap a name to move that one. Usual order puts them back. An emergency notice always stays in front.
 4. Drag the picture: the graphic follows your finger or mouse on the real screen straight away.
 - The arrows move it 10 pixels at a time. On a laptop, click the picture, then use the arrow keys (hold Shift for 50).
 - Size makes it smaller or bigger, from 30% to 250%. It grows from its own middle.
@@ -270,7 +272,7 @@ When FreeShow shows a Bible passage, the FreeShow link copies it into our Script
 - Follow FreeShow off: the window still updates, and you press Show when you want it.
 - ◀ Prev / Next ▶ page through a long passage. Edit / screens lets you send it to FreeShow or Stage as well.
 FreeShow NDI picture in OBS: Shown / Hidden switches FreeShow’s own picture in OBS on or off, if the church set that up.
-OBS scene transition (same window): pick which stinger OBS plays when it changes scene: TOG Stinger – Brand Wipe, Gold Iris, Brand Bars, Light Sweep, or OBS’s own Fade / Cut. The FreeShow link program sets it in OBS (version 1.2.0 or later). The three new stingers come with the latest OBS kit scene collection.
+OBS scene transition: in the Screens window, under the OBS preview, the Transition drop-down picks which stinger OBS plays when it changes scene: TOG Stinger – Brand Wipe, Gold Iris, Brand Bars, Light Sweep, or OBS’s own Fade / Cut. The FreeShow link program sets it in OBS (version 1.2.0 or later). The three new stingers come with the latest OBS kit scene collection.
 
 It is built to be safe: if FreeShow can’t be read or its answer isn’t understood, nothing goes on air and the window says why.
 

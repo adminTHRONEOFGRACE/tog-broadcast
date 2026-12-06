@@ -4,8 +4,8 @@ import { render as mount } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import './overlay.css';
 import { Sync, type Status } from '../core/client';
-import { visibleOn, type Doc } from '../core/state';
-import { SLOT_Z, OUTPUTS, type Item, type OutputId, type Pos } from '../core/types';
+import { layerZ, visibleOn, type Doc } from '../core/state';
+import { OUTPUTS, type Item, type OutputId, type Pos } from '../core/types';
 import { render, TICKING, type Ctx } from './templates';
 
 const q = new URLSearchParams(location.search);
@@ -142,7 +142,7 @@ function App() {
   const cfg = doc.state.outputs[output];
   const opaque = output === 'stage';
   const cls = ['stage', cfg?.mode === 'fullframe' && !opaque ? 'fullframe' : '', opaque ? 'opaque' : '', cfg?.reduceMotion ? 'reduce' : ''].join(' ');
-  const all = [...items.map((i) => ({ i, out: false })), ...leaving.map((i) => ({ i, out: true }))].sort((a, b) => SLOT_Z[a.i.slot] - SLOT_Z[b.i.slot] || a.i.takenAt - b.i.takenAt);
+  const all = [...items.map((i) => ({ i, out: false })), ...leaving.map((i) => ({ i, out: true }))].sort((a, b) => layerZ(a.i, output) - layerZ(b.i, output) || a.i.takenAt - b.i.takenAt);
   const corner: Record<string, number> = {};
   const t = sync ? sync.now() : now;
   return (
@@ -156,7 +156,7 @@ function App() {
           }
           const c: Ctx = { state: doc.state, output, now: t, badgeIndex };
           return (
-            <Placed key={i.id} id={i.id} pos={i.pos?.[output]} parts={i.parts?.[output]} z={SLOT_Z[i.slot]} out={out} template={i.template}>
+            <Placed key={i.id} id={i.id} pos={i.pos?.[output]} parts={i.parts?.[output]} z={layerZ(i, output)} out={out} template={i.template}>
               <div class="fx">{render(i, c)}</div>
             </Placed>
           );

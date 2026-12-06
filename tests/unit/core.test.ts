@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { partsOf } from '../../packages/core/parts';
 import { Clock, compare, encode } from '../../packages/core/hlc';
 import { RoomCore } from '../../packages/core/room';
-import { applyOps, clearOps, makeItem, newDoc, takeOps, visibleOn, type Doc } from '../../packages/core/state';
+import { applyOps, clearOps, makeItem, newDoc, stackOn, takeOps, visibleOn, type Doc } from '../../packages/core/state';
 import { KIT_MEDIA, pages, TEMPLATE_LIST, TEMPLATES } from '../../packages/core/templates';
 import { fmt, timerView } from '../../packages/core/timer';
 import { londonTimeToday, londonToEpoch } from '../../packages/core/uktime';
@@ -149,6 +149,27 @@ describe('take and clear', () => {
     r.handle({ v: 1, t: 'take', itemId: 'pastor0002' }, 't');
     r.handle({ v: 1, t: 'hide', itemId: 'pastor0001', output: 'obs' }, 't');
     expect(r.doc.state.items.pastor0002.state).toBe('on');
+  });
+
+  test('front/back order can be set per screen and goes back to the usual order', () => {
+    const { r, add } = room();
+    add('lowerThird.pastor', 'pastor0001');
+    add('kit.cornerLogo3D', 'corner0001');
+    r.handle({ v: 1, t: 'take', itemId: 'pastor0001' }, 't');
+    r.handle({ v: 1, t: 'take', itemId: 'corner0001' }, 't');
+    r.doc.state.items.corner0001.targets.obs = true;
+    const ids = () => stackOn(r.doc.state, 'obs').map((i) => i.id);
+    expect(ids()).toEqual(['pastor0001', 'corner0001']); // usual: watermark in front of a lower third
+    expect(r.handle({ v: 1, t: 'patch', ops: [{ path: ['items', 'corner0001', 'layer'], value: { obs: 10 }, hlc: '' }, { path: ['items', 'pastor0001', 'layer'], value: { obs: 20 }, hlc: '' }] }, 't').ops.length).toBe(2);
+    expect(ids()).toEqual(['corner0001', 'pastor0001']);
+    // only that screen changes
+    expect(r.doc.state.items.pastor0001.layer).toEqual({ obs: 20 });
+    // bad values are refused; out-of-range ones are clamped
+    expect(r.handle({ v: 1, t: 'patch', ops: [{ path: ['items', 'pastor0001', 'layer'], value: { obs: 'x' }, hlc: '' }] }, 't').ops.length).toBe(0);
+    r.handle({ v: 1, t: 'patch', ops: [{ path: ['items', 'pastor0001', 'layer'], value: { obs: 5000, nope: 1 }, hlc: '' }] }, 't');
+    expect(r.doc.state.items.pastor0001.layer).toEqual({ obs: 999 });
+    r.handle({ v: 1, t: 'patch', ops: [{ path: ['items', 'pastor0001', 'layer'], value: {}, hlc: '' }, { path: ['items', 'corner0001', 'layer'], value: {}, hlc: '' }] }, 't');
+    expect(ids()).toEqual(['pastor0001', 'corner0001']);
   });
 
   test('next/previous stay inside the lyrics', () => {

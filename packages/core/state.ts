@@ -1,7 +1,7 @@
 // The live state and how changes (ops) merge. Last writer wins per field, by Hybrid Logical Clock.
 // The same code runs in the cloud room, the Hub and every page, so all of them reach the same state.
 import { compare, type HLC } from './hlc';
-import { CAM_DEFAULTS, OUTPUTS, SLOT_MAX, type Item, type Op, type OutputConfig, type OutputId, type State, type TimerState } from './types';
+import { CAM_DEFAULTS, OUTPUTS, SLOT_MAX, SLOT_Z, type Item, type Op, type OutputConfig, type OutputId, type State, type TimerState } from './types';
 import { EMERGENCY, TEMPLATES } from './templates';
 
 export type Clocks = Record<string, HLC>;
@@ -203,6 +203,18 @@ export function makeItem(template: string, id: string, by: string, order: number
     id, template, data: { ...t.defaults, ...(data ?? {}) }, targets: { ...t.defaultTargets }, state: 'cued', slot: t.slot,
     takenAt: 0, order, updatedBy: by,
   };
+}
+
+/** Where an item sits front to back on one screen: the order set by hand, else its slot's usual place.
+ *  An emergency notice always stays in front of everything. */
+export function layerZ(it: Item, output: OutputId): number {
+  if (EMERGENCY.has(it.template)) return 2000;
+  return it.layer?.[output] ?? SLOT_Z[it.slot];
+}
+
+/** Items visible on one output in drawing order: back first, front last. */
+export function stackOn(s: State, output: OutputId): Item[] {
+  return visibleOn(s, output).sort((a, b) => layerZ(a, output) - layerZ(b, output) || a.takenAt - b.takenAt);
 }
 
 /** Items visible on one output, bottom layer first. */
