@@ -219,6 +219,19 @@ Getting the cameras under the windows. Automatic: in Settings › Camera frames 
 Window N camera chooses which source goes in each window (Camera 1–4, Slides, Guest, or Nothing).
 
 <a id="clear"></a>
+## FreeShow kit overlays (stings, corner logo, 3D lower third, motion backgrounds)
+
+Every overlay from the Throne of Grace FreeShow & OBS kit is also a template here, marked “(kit)”:
+
+- **Intro stings** (Templates › 10. Welcome and opening): 3D Logo Fly-in (7 s), Crown Rise (6 s), Glass Panels (6 s), Welcome Reveal (5 s).
+- **Transition stings** (Templates › 12. Transitions): Brand Wipe (2.5 s), Gold Iris (2 s), Brand Bars (2.2 s), Light Sweep (1.8 s).
+  The screen is fully covered in the middle, so change what is underneath then.
+- **Corner Logo 3D** and **Corner Logo – Still** (16. Branding): pick the corner.
+- **Lower Third 3D** (4. Speaker and minister names): type the name and title.
+- **Motion Background** and **Motion Background – Dark** (13. Backgrounds): FreeShow only by default.
+
+Stings play once and clear themselves. Press **Hide** afterwards, or **Show** again to replay.
+
 ## Clearing screens (and emergencies)
 
 *For: Everyone · Operator*

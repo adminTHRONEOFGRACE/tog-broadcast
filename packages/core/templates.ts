@@ -13,7 +13,7 @@ export type Field =
   | { key: string; label: string; type: 'toggle'; help?: string }
   | { key: string; label: string; type: 'datetime'; help?: string };
 
-export type Component = 'lyrics' | 'scripture' | 'title' | 'lowerThird' | 'card' | 'badge' | 'logo' | 'countdown' | 'timer' | 'ticker' | 'bar' | 'frame';
+export type Component = 'lyrics' | 'scripture' | 'title' | 'lowerThird' | 'card' | 'badge' | 'logo' | 'countdown' | 'timer' | 'ticker' | 'bar' | 'frame' | 'kit';
 
 export interface Template {
   key: string;
@@ -61,6 +61,65 @@ export function pages(text: unknown, max = 300): string[] {
   if (cur) out.push(cur);
   return out.length ? out : [''];
 }
+
+// ---- FreeShow & OBS Kit overlays (owner's request, 6 Dec 2026): the 3D videos from the Throne of Grace FreeShow kit
+// (versatilesaint/throne-of-grace-freeshow), served from this site at /kit/… so the display pages' security rules allow
+// them. Stings play once and end see-through (press Hide afterwards, or Show again to replay); the rest loop.
+export const KIT_MEDIA: Record<string, { file: string; loop: boolean; still?: boolean }> = {
+  intro: { file: 'TOG-Intro-Sting.webm', loop: false },
+  introCrown: { file: 'TOG-Intro-Sting-Crown.webm', loop: false },
+  introGlass: { file: 'TOG-Intro-Sting-Glass.webm', loop: false },
+  introWelcome: { file: 'TOG-Intro-Sting-Welcome.webm', loop: false },
+  transition: { file: 'TOG-Transition-Sting.webm', loop: false },
+  transitionIris: { file: 'TOG-Transition-Sting-Iris.webm', loop: false },
+  transitionBars: { file: 'TOG-Transition-Sting-Bars.webm', loop: false },
+  transitionLight: { file: 'TOG-Transition-Sting-Light.webm', loop: false },
+  cornerLogo3D: { file: 'TOG-Corner-Logo-3D.webm', loop: true },
+  cornerLogo: { file: 'TOG-Corner-Logo.png', loop: true, still: true },
+  lowerThird3D: { file: 'TOG-Lower-Third-3D.webm', loop: true },
+  motionBg: { file: 'TOG-Motion-Background.webm', loop: true },
+  motionBgDark: { file: 'TOG-Motion-Background-Dark.webm', loop: true },
+};
+const STING_HELP = 'Plays once, then clears itself. Press Hide afterwards, or Show again to replay.';
+const kitSting = (num: number, preset: string, name: string, category: number, secs: number): Template => ({
+  key: 'kit.' + preset, nums: [num], name, category, component: 'kit', preset, slot: 'transition',
+  fields: [{ key: 'note', label: 'Note for the team (not shown)', type: 'text', max: 80, help: `${secs} s. ${STING_HELP}` }],
+  defaults: { note: '' }, defaultTargets: ALL, sampleData: { note: '' },
+});
+const cornerField: Field = { key: 'corner', label: 'Corner', type: 'select', options: [['tr', 'Top right'], ['tl', 'Top left'], ['br', 'Bottom right'], ['bl', 'Bottom left']] };
+const KIT_TEMPLATES: Template[] = [
+  kitSting(242, 'intro', 'Intro Sting – 3D Logo Fly-in (kit)', 10, 7),
+  kitSting(243, 'introCrown', 'Intro Sting – Crown Rise (kit)', 10, 6),
+  kitSting(244, 'introGlass', 'Intro Sting – Glass Panels (kit)', 10, 6),
+  kitSting(245, 'introWelcome', 'Intro Sting – Welcome Reveal (kit)', 10, 5),
+  kitSting(246, 'transition', 'Transition Sting – Brand Wipe (kit)', 12, 2.5),
+  kitSting(247, 'transitionIris', 'Transition Sting – Gold Iris (kit)', 12, 2),
+  kitSting(248, 'transitionBars', 'Transition Sting – Brand Bars (kit)', 12, 2.2),
+  kitSting(249, 'transitionLight', 'Transition Sting – Light Sweep (kit)', 12, 1.8),
+  {
+    key: 'kit.cornerLogo3D', nums: [250], name: 'Corner Logo 3D (kit)', category: 16, component: 'kit', preset: 'cornerLogo3D', slot: 'watermark',
+    fields: [cornerField], defaults: { corner: 'tr' }, defaultTargets: STREAM, sampleData: { corner: 'tr' },
+  },
+  {
+    key: 'kit.cornerLogo', nums: [251], name: 'Corner Logo – Still (kit)', category: 16, component: 'kit', preset: 'cornerLogo', slot: 'watermark',
+    fields: [cornerField], defaults: { corner: 'tr' }, defaultTargets: STREAM, sampleData: { corner: 'tr' },
+  },
+  {
+    key: 'kit.lowerThird3D', nums: [252], name: 'Lower Third 3D (kit)', category: 4, component: 'kit', preset: 'lowerThird3D', slot: 'lower',
+    fields: [{ key: 'name', label: 'Name', type: 'text', max: 60 }, { key: 'title', label: 'Title or ministry', type: 'text', max: 70 }],
+    defaults: { name: '', title: '' }, defaultTargets: STREAM, sampleData: { name: 'Pastor Sample Name', title: 'Parish Pastor' },
+  },
+  {
+    key: 'kit.motionBg', nums: [253], name: 'Motion Background (kit)', category: 13, component: 'kit', preset: 'motionBg', slot: 'background',
+    fields: [{ key: 'note', label: 'Note for the team (not shown)', type: 'text', max: 80, help: 'Loops behind the words on the projector.' }],
+    defaults: { note: '' }, defaultTargets: { obs: false, freeshow: true, stage: false }, sampleData: { note: '' },
+  },
+  {
+    key: 'kit.motionBgDark', nums: [254], name: 'Motion Background – Dark (kit)', category: 13, component: 'kit', preset: 'motionBgDark', slot: 'background',
+    fields: [{ key: 'note', label: 'Note for the team (not shown)', type: 'text', max: 80, help: 'Loops behind the words on the projector.' }],
+    defaults: { note: '' }, defaultTargets: { obs: false, freeshow: true, stage: false }, sampleData: { note: '' },
+  },
+];
 
 const nameFields = (titleDefault: string): Field[] => [
   { key: 'name', label: 'Name', type: 'text', max: 60 },
@@ -346,6 +405,7 @@ const LIST: Template[] = [
     defaults: { label: 'Emergency', items: '', speed: 'slow' }, sampleData: { label: 'Emergency', items: 'Please remain seated and follow the ushers’ instructions', speed: 'slow' },
   }),
   ...FRAMES,
+  ...KIT_TEMPLATES,
 ];
 
 export const TEMPLATES: Record<string, Template> = Object.fromEntries(LIST.map((t) => [t.key, t]));
