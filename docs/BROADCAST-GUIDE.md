@@ -236,7 +236,9 @@ Stings play once and clear themselves. Press **Hide** afterwards, or **Show** ag
 
 *For: Everyone · Operator*
 
+- Under each preview is a list of everything on that screen now. ✕ next to a graphic takes just that one off that screen; it stays on any other screen it is on.
 - Clear OBS / Clear FreeShow / Clear Stage (under each preview): take everything off that one screen.
+- Clear all (top right of the Screens window): asks first, then takes everything off every screen.
 - CLEAR ALL (red, at the end of the dock): takes everything off every screen at once.
 If anything wrong appears on the stream, press CLEAR ALL first and ask questions afterwards. It is always safe.
 
