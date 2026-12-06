@@ -169,6 +169,8 @@ export class OverlayRoom extends DurableObject {
         obs: pick(st.obs, ['ok', 'off', 'unreachable', 'unauthorised', 'source-missing'] as const, 'off'),
         detail: typeof st.detail === 'string' ? st.detail.slice(0, 200) : undefined,
         version: typeof st.version === 'string' ? st.version.slice(0, 20) : '',
+        transitions: Array.isArray(st.transitions) ? st.transitions.filter((t): t is string => typeof t === 'string' && !!t.trim()).slice(0, 40).map((t) => t.slice(0, 80)) : undefined,
+        transition: typeof st.transition === 'string' ? st.transition.slice(0, 80) : undefined,
         connected: true, at: Date.now(),
       };
       this.broadcast({ v: 1, t: 'linkstatus', status: this.linkStatus }, 'control');

@@ -77,6 +77,7 @@ The window shows what it is doing ("Scripture: John 3:16", "Connected to OBS"). 
 - **◀ Prev / Next ▶**: pages through a long passage.
 - **Edit / screens**: choose which screens it goes to (OBS by default; FreeShow and Stage can be switched on).
 - **FreeShow NDI picture in OBS: Shown / Hidden**: switches the "FreeShow NDI" source in every OBS scene that has it.
+- **OBS scene transition**: lists OBS's scene transitions and shows the one in use. Tap one to make OBS use it (link 1.2.0 or later). Each tap is applied once, so a change made in OBS itself stays until the next tap. When OBS restarts, the link sets the last pick again. Gold Iris, Brand Bars and Light Sweep come with the latest OBS kit scene collection.
 
 ## If something is wrong
 | Control page says | Do this |

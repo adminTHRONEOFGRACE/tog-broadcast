@@ -270,6 +270,7 @@ When FreeShow shows a Bible passage, the FreeShow link copies it into our Script
 - Follow FreeShow off: the window still updates, and you press Show when you want it.
 - ◀ Prev / Next ▶ page through a long passage. Edit / screens lets you send it to FreeShow or Stage as well.
 FreeShow NDI picture in OBS: Shown / Hidden switches FreeShow’s own picture in OBS on or off, if the church set that up.
+OBS scene transition (same window): pick which stinger OBS plays when it changes scene: TOG Stinger – Brand Wipe, Gold Iris, Brand Bars, Light Sweep, or OBS’s own Fade / Cut. The FreeShow link program sets it in OBS (version 1.2.0 or later). The three new stingers come with the latest OBS kit scene collection.
 
 It is built to be safe: if FreeShow can’t be read or its answer isn’t understood, nothing goes on air and the window says why.
 

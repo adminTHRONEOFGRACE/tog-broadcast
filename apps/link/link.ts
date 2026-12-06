@@ -22,7 +22,7 @@ import { camPlan, H as STAGE_H, W as STAGE_W } from '../../packages/core/frames'
 import type { LinkStatus } from '../../packages/core/protocol';
 import { applyOps, newDoc, type Doc } from '../../packages/core/state';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const POLL_MS = 330;
 const STATUS_MS = 3000;
 const PING_MS = 4000;
@@ -181,6 +181,7 @@ function cloudLoop(c: Config) {
       else return;
       obsWant();
       camWant();
+      transitionWant();
     };
     ws.onclose = (e) => {
       clearInterval(ping);
@@ -247,6 +248,33 @@ async function obsWant() {
   if (JSON.stringify({ show: !!doc.state.link?.ndiShow, source: doc.state.link?.ndiSource || 'FreeShow NDI' }) !== applied) setTimeout(obsWant, 200);
 }
 
+// ---------------------------------------------------------------- OBS: scene transition picked on the control page
+let trApplied: string | undefined;
+/** Reads OBS's transitions and the one in use, for the picker on the control page. */
+async function obsTransitions() {
+  if (!obsReady) return;
+  const r = (await obsRequest('GetSceneTransitionList')).responseData;
+  if (!r) return;
+  const list = (Array.isArray(r.transitions) ? r.transitions : []).map((t: any) => String(t?.transitionName ?? '')).filter(Boolean).slice(0, 40);
+  const cur = typeof r.currentSceneTransitionName === 'string' ? r.currentSceneTransitionName : undefined;
+  const changed = JSON.stringify(list) !== JSON.stringify(status.transitions ?? []) || cur !== status.transition;
+  status.transitions = list;
+  status.transition = cur;
+  if (changed) sendStatus();
+}
+/** Applies each pick once. A change made in OBS afterwards stays until the next pick. */
+async function transitionWant() {
+  const l = doc.state.link;
+  const name = l?.obsTransition?.trim() || '';
+  if (!name || !haveState || !obsReady) return;
+  const key = name + '|' + (l?.obsTransitionAt ?? 0);
+  if (key === trApplied) return;
+  trApplied = key;
+  const r = await obsRequest('SetCurrentSceneTransition', { transitionName: name });
+  log(r.requestStatus?.result ? `OBS scene transition: ${name}` : `OBS has no scene transition called "${name}"`);
+  await obsTransitions();
+}
+
 function obsLoop(c: Config) {
   if (!c.obsUrl) {
     status.obs = 'off';
@@ -263,7 +291,8 @@ function obsLoop(c: Config) {
       if (m.op === 0) {
         const a = m.d?.authentication;
         // Scenes events (1 << 2): re-place the cameras when another scene goes on air.
-        const d: any = { rpcVersion: 1, eventSubscriptions: 1 << 2 };
+        // Transitions events (1 << 4): keep the control page's transition picker up to date.
+        const d: any = { rpcVersion: 1, eventSubscriptions: (1 << 2) | (1 << 4) };
         if (a) d.authentication = obsAuth(c.obsPassword || '', a.salt, a.challenge);
         ws.send(JSON.stringify({ op: 1, d }));
       } else if (m.op === 2) {
@@ -276,6 +305,10 @@ function obsLoop(c: Config) {
         obsWant();
         camApplied = undefined;
         camWant();
+        trApplied = undefined; // OBS may have restarted: use the transition picked on the control page again
+        obsTransitions().then(transitionWant);
+      } else if (m.op === 5 && /^(CurrentSceneTransitionChanged|SceneTransitionCreated|SceneTransitionRemoved|SceneTransitionNameChanged)$/.test(m.d?.eventType)) {
+        obsTransitions();
       } else if (m.op === 5 && m.d?.eventType === 'CurrentProgramSceneChanged') {
         camApplied = undefined;
         camWant();
@@ -286,6 +319,8 @@ function obsLoop(c: Config) {
     };
     ws.onclose = (e) => {
       obsReady = false;
+      status.transitions = undefined;
+      status.transition = undefined;
       status.obs = e.code === 4009 ? 'unauthorised' : 'unreachable';
       status.detail = e.code === 4009 ? 'OBS WebSocket password is wrong' : 'OBS WebSocket not answering (OBS > Tools > WebSocket Server Settings)';
       sendStatus();

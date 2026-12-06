@@ -101,6 +101,10 @@ export interface LinkSettings {
   cam4?: string;
   camSlides?: string;
   camGuest?: string;
+  /** OBS scene transition to use (e.g. "TOG Stinger – Gold Iris"); empty = leave OBS's choice alone */
+  obsTransition?: string;
+  /** when it was picked: the link applies each pick once, so a change made in OBS itself is not fought */
+  obsTransitionAt?: number;
 }
 /** OBS source names used when the room has none saved yet. */
 export const CAM_DEFAULTS = { camAuto: false, camFit: 'fill', cam1: 'Camera 1', cam2: 'Camera 2', cam3: 'Camera 3', cam4: 'Camera 4', camSlides: 'Slides', camGuest: 'Guest' } as const;

@@ -32,6 +32,10 @@ export interface LinkStatus {
   /** short detail for the operator, e.g. the FreeShow version problem */
   detail?: string;
   version: string;
+  /** OBS's scene transitions, by name (link 1.2.0 and later) */
+  transitions?: string[];
+  /** the scene transition OBS is using now */
+  transition?: string;
 }
 
 export interface Presence {

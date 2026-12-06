@@ -39,6 +39,8 @@ const LINK_FIELDS: Record<string, (v: unknown) => unknown> = {
   ndiSource: (v) => (typeof v === 'string' && v.trim().length > 0 ? v.trim().slice(0, 80) : undefined),
   camAuto: (v) => (typeof v === 'boolean' ? v : undefined),
   camFit: (v) => (v === 'fill' || v === 'fit' ? v : undefined),
+  obsTransition: (v) => (typeof v === 'string' ? v.trim().slice(0, 80) : undefined),
+  obsTransitionAt: (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined),
   // OBS source names; empty = that camera is not used
   ...Object.fromEntries(['cam1', 'cam2', 'cam3', 'cam4', 'camSlides', 'camGuest'].map((k) => [k, (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 80) : undefined)])),
 };
