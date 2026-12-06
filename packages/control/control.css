@@ -159,6 +159,15 @@ kbd{font:600 11px/1 ui-monospace,Menlo,monospace;padding:3px 6px;border-radius:6
 .items .t{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:40px;background:none;border:0;width:100%;text-align:left;padding:0}
 .items .t b{font:700 15px var(--head);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .items .k{font:700 12px var(--head);color:var(--muted);min-width:22px}
+/* Rundown: drag handle to reorder (mouse, touch or ↑/↓ on the handle) */
+.items .row1{display:flex;align-items:center;gap:4px}
+.items .grip{flex:none;width:30px;min-height:40px;margin:0 2px 0 -6px;padding:0;display:grid;place-items:center;background:none;border:0;border-radius:8px;color:var(--muted);cursor:grab;touch-action:none}
+.items .grip:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+.items .grip:focus-visible{outline:3px solid var(--focus);outline-offset:-2px;color:var(--ink)}
+.items.dragging,.items.dragging *{cursor:grabbing!important;user-select:none}
+.items li.lifted{opacity:.55;border-style:dashed}
+.items li.drop-before{box-shadow:0 -3px 0 0 var(--gold2)}
+.items li.drop-after{box-shadow:0 3px 0 0 var(--gold2)}
 .items .r{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
 .items .r .btn{margin-left:auto}
 .items .r .btn+.btn{margin-left:0}

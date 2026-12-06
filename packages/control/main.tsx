@@ -89,7 +89,8 @@ function PositionPanel({ it, sync, links }: { it: Item; sync: Sync; links: Links
   const [part, setPart] = useState<string>(''); // '' = the whole graphic
   const posOf = (o: OutputId, k = part): Pos | undefined => (k ? it.parts?.[o]?.[k] : it.pos?.[o]);
   const [screen, setScreen] = useState<OutputId>(firstOn);
-  const [all, setAll] = useState(() => OUTPUTS.every((o) => samePos(it.pos?.[o], it.pos?.[firstOn])));
+  // Unticked by default (owner's request, 6 Dec 2026): a move changes only the screen picked; tick it to move every screen together.
+  const [all, setAll] = useState(false);
   const [live, setLive] = useState<Pos | null>(null); // while dragging, before the server echoes back
   const pad = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -758,6 +759,43 @@ function App() {
   const hide = (id: string) => sync.send({ t: 'hide', itemId: id });
   const stepItem = (id: string, dir: 1 | -1) => sync.send({ t: 'step', itemId: id, dir });
   const step = (dir: 1 | -1) => it && stepItem(it.id, dir);
+  /** Rundown order: drag the ⠿ handle (mouse or touch) or press ↑/↓ on it. One patch sets the item's new `order`,
+   *  half-way between its new neighbours, so nobody else's items change. */
+  const [drag, setDrag] = useState<{ id: string; over: number } | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const moveTo = (id: string, to: number) => {
+    const rest = items.filter((x) => x.id !== id);
+    const from = items.findIndex((x) => x.id === id);
+    if (from < 0 || to === from) return;
+    const prev = rest[to - 1]?.order, next = rest[to]?.order;
+    const order = prev === undefined ? (next ?? 1) - 1 : next === undefined ? prev + 1 : (prev + next) / 2;
+    sync.send({ t: 'patch', ops: [{ path: ['items', id, 'order'], value: order, hlc: '' }] });
+  };
+  const dropIndex = (y: number) => {
+    const lis = [...(listRef.current?.children ?? [])] as HTMLElement[];
+    const i = lis.findIndex((li) => { const r = li.getBoundingClientRect(); return y < r.top + r.height / 2; });
+    return i < 0 ? lis.length : i;
+  };
+  const gripDown = (e: PointerEvent, id: string) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setDrag({ id, over: items.findIndex((x) => x.id === id) });
+  };
+  const gripMove = (e: PointerEvent) => { if (drag) { const over = dropIndex(e.clientY); if (over !== drag.over) setDrag({ ...drag, over }); } };
+  const gripUp = () => {
+    if (!drag) return;
+    const from = items.findIndex((x) => x.id === drag.id);
+    // dropIndex counts the dragged item itself; after taking it out, slots below it shift up by one.
+    const to = drag.over > from ? drag.over - 1 : drag.over;
+    setDrag(null);
+    moveTo(drag.id, to);
+  };
+  const gripKey = (e: KeyboardEvent, id: string) => {
+    const from = items.findIndex((x) => x.id === id);
+    if (e.key === 'ArrowUp' && from > 0) { e.preventDefault(); e.stopPropagation(); moveTo(id, from - 1); }
+    else if (e.key === 'ArrowDown' && from < items.length - 1) { e.preventDefault(); e.stopPropagation(); moveTo(id, from + 1); }
+  };
   const remove = (id: string) => {
     if (!confirm('Delete this item from the list?')) return;
     sync.send({ t: 'patch', ops: [{ path: ['items', id], value: null, hlc: '' }] });
@@ -902,10 +940,16 @@ function App() {
           </div>
           {ltab === 'rundown' && <>
             {items.length === 0 && <p class="empty">No items yet. Add one from <button class="linkbtn" onClick={() => openWin('templates')}>Templates</button>, or use one again from <button class="linkbtn" onClick={() => setLtab('shown')}>Shown before</button>.</p>}
-            <ol class="items">
+            <ol class={'items rd' + (drag ? ' dragging' : '')} ref={listRef}>
               {items.map((x, i) => (
-                <li class={'spot' + (x.state === 'on' ? ' on' : '')} aria-current={x.id === sel}>
+                <li key={x.id} class={'spot' + (x.state === 'on' ? ' on' : '') + (drag?.id === x.id ? ' lifted' : '') + (drag && drag.id !== x.id && drag.over === i ? ' drop-before' : '') + (drag && drag.id !== x.id && i === items.length - 1 && drag.over === items.length ? ' drop-after' : '')} aria-current={x.id === sel}>
+                  <div class="row1">
+                  <button type="button" class="grip" aria-label={`Move ${label(x)}: drag, or press the up and down arrows`} title="Drag to reorder (or ↑ / ↓)"
+                    onPointerDown={(e) => gripDown(e, x.id)} onPointerMove={gripMove} onPointerUp={gripUp} onPointerCancel={() => setDrag(null)} onKeyDown={(e) => gripKey(e, x.id)}>
+                    <svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg>
+                  </button>
                   <button class="t" onClick={() => { setSel(x.id); openWin('editor', false); }}><span class="k">{i < 9 ? i + 1 : ''}</span><b>{label(x)}</b>{split && x.id === selA && <span class="ab">A</span>}{split && x.id === selB && <span class="ab b">B</span>}<span class={'state ' + x.state}>{x.state === 'on' ? 'On' : ''}</span></button>
+                  </div>
                   <div class="r">
                     <Targets it={x} sync={sync} small />
                     {x.state === 'on' ? <button class="btn sm hide" onClick={() => hide(x.id)}>Hide</button> : <button class="btn sm show" style="min-width:0;font-size:14px" onClick={() => take(x.id)}>Show</button>}
