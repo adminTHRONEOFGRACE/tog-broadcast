@@ -165,7 +165,7 @@ function Countdown({ d, c }: { d: D; c: Ctx }) {
 const SCROLLS = new Set(['churchInfo', 'weekly', 'daily', 'congregational', 'special']);
 const ukDay = (now: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(now));
 
-function Ticker({ d, preset = 'news', now = Date.now() }: { d: D; preset?: string; now?: number }) {
+function Ticker({ d, preset = 'news', now = Date.now(), safe = 0 }: { d: D; preset?: string; now?: number; safe?: number }) {
   const items = lines(d.items);
   const key = items.join('\n');
   const track = useRef<HTMLDivElement>(null);
@@ -191,8 +191,9 @@ function Ticker({ d, preset = 'news', now = Date.now() }: { d: D; preset?: strin
   const dur = Math.max(10, lap / pxPerSec);
   const copy = items.map((t) => <span>{t}</span>);
   const laps = Array.from({ length: reps * 2 }, () => copy);
+  // Edge to edge: the bar ignores the screen's safe margin left and right (1% of the 1920 px stage = 19.2 px).
   return (
-    <div class={'ticker tk-' + preset + (SCROLLS.has(preset) ? ' scroll' : '')}>
+    <div class={'ticker tk-' + preset + (SCROLLS.has(preset) ? ' scroll' : '')} style={safe ? `left:${(-safe * 19.2).toFixed(1)}px;right:${(-safe * 19.2).toFixed(1)}px` : undefined}>
       {d.label && <div class="tag" data-part="label">{preset === 'emergency' && <i class="dot" />}{s(d.label)}{preset === 'daily' && <small> · {ukDay(now)}</small>}</div>}
       <div class="track" ref={track} data-part="text"><div class="tick-run" ref={runRef} style={`animation-duration:${dur.toFixed(1)}s`}>{laps}</div></div>
     </div>
@@ -303,7 +304,7 @@ export function render(it: Item, c: Ctx) {
     case 'logo.watermark': return <Watermark d={d} />;
     case 'bar.copyright': return <Copyright d={d} c={c} />;
     case 'countdown.service': return <Countdown d={d} c={c} />;
-    case 'ticker.news': return <Ticker d={d} />;
+    case 'ticker.news': return <Ticker d={d} safe={c.state.outputs[c.output]?.safeArea ?? 0} />;
     default:
       if (it.template.startsWith('frame.')) {
         // Frames use exact stage pixels (OBS lines cameras up with them), so they ignore the safe margin.
@@ -313,7 +314,7 @@ export function render(it: Item, c: Ctx) {
       if (it.template.startsWith('timer.')) return <Timer d={d} c={c} it={it} />;
       if (it.template.startsWith('kit.')) return <Kit preset={it.template.slice(4)} d={d} />;
       if (it.template.startsWith('youtube.')) return <YouTube preset={it.template.slice(8)} d={d} c={c} />;
-      if (it.template.startsWith('ticker.')) return <Ticker d={d} preset={it.template.slice(7)} now={c.now} />;
+      if (it.template.startsWith('ticker.')) return <Ticker d={d} preset={it.template.slice(7)} now={c.now} safe={c.state.outputs[c.output]?.safeArea ?? 0} />;
       return null;
   }
 }
