@@ -3,7 +3,7 @@ import { partsOf } from '../../packages/core/parts';
 import { Clock, compare, encode } from '../../packages/core/hlc';
 import { RoomCore } from '../../packages/core/room';
 import { applyOps, clearOps, makeItem, newDoc, stackOn, takeOps, visibleOn, type Doc } from '../../packages/core/state';
-import { KIT_MEDIA, pages, TEMPLATE_LIST, TEMPLATES } from '../../packages/core/templates';
+import { KIT_MEDIA, pages, TEMPLATE_LIST, TEMPLATES, youtubeEmbed, youtubeId, youtubeStart } from '../../packages/core/templates';
 import { fmt, timerView } from '../../packages/core/timer';
 import { londonTimeToday, londonToEpoch } from '../../packages/core/uktime';
 import { checkWrite } from '../../packages/core/validate';
@@ -335,6 +335,24 @@ describe('templates and validation', () => {
       expect(t!.defaultTargets.obs && t!.defaultTargets.freeshow).toBe(true);
       expect(t!.defaultTargets.stage).toBe(n === 238);
     }
+  });
+  test('YouTube overlays #255–256: links become a privacy-enhanced player address, anything else is refused', () => {
+    for (const n of [255, 256]) expect(TEMPLATE_LIST.find((x) => x.nums.includes(n))?.component).toBe('youtube');
+    const id = 'aqz-KE-bpKQ';
+    for (const l of [id, `https://www.youtube.com/watch?v=${id}&t=90`, `youtu.be/${id}`, `https://youtube.com/shorts/${id}`, `https://www.youtube.com/live/${id}?si=x`, `https://m.youtube.com/watch?v=${id}`, `https://www.youtube-nocookie.com/embed/${id}`]) {
+      expect(youtubeId(l)).toBe(id);
+    }
+    for (const l of ['', 'javascript:alert(1)', 'https://evil.example/watch?v=' + id, 'https://www.youtube.com/watch?v=bad"id', 'https://youtube.com.evil.example/watch?v=' + id]) expect(youtubeId(l)).toBe('');
+    expect(youtubeStart('1:30')).toBe(90);
+    expect(youtubeStart('', `https://youtu.be/${id}?t=1m5s`)).toBe(65);
+    expect(youtubeStart('', `https://youtu.be/${id}?t=42`)).toBe(42);
+    const src = youtubeEmbed({ url: `https://youtu.be/${id}`, sound: 'on', loop: true, start: '0:10' });
+    expect(src.startsWith(`https://www.youtube-nocookie.com/embed/${id}?`)).toBe(true);
+    expect(src).toContain('mute=0');
+    expect(src).toContain('start=10');
+    expect(src).toContain('playlist=' + id);
+    expect(youtubeEmbed({ url: id, sound: 'on' }, true)).toContain('mute=1');
+    expect(youtubeEmbed({ url: 'https://vimeo.com/1' })).toBe('');
   });
   test('the 12 core templates are present', () => {
     for (const n of [1, 16, 17, 31, 33, 46, 58, 94, 99, 109, 116, 191]) expect(TEMPLATE_LIST.some((t) => t.nums.includes(n))).toBe(true);

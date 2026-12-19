@@ -14,6 +14,12 @@ Hardware acceleration: OBS → **Settings** → **Advanced** → **Sources** →
 If a link stops working, someone made a new link in Settings. Copy the new one and paste it into the source's URL.
 To check performance, add `&debug=1` to the end of the link: an FPS counter and the safe-area guide appear.
 
+## YouTube video overlays (#255–256)
+
+A YouTube link shown from the control page plays inside the "TOG graphics" source, so its sound is that source's audio.
+In OBS's **Audio Mixer**, find "TOG graphics" and set its level (or tick **Control audio via OBS** in the source's
+properties to route it like any other source). Videos whose owner turned off embedding will not play.
+
 ## Camera frames (#76–93, #239–241)
 
 Camera frames are graphics with see-through windows. The cameras stay in OBS, **under** the "TOG graphics" Browser Source.

@@ -1,4 +1,4 @@
-// Overlay page: /o/:output?k=KEY[&quality=lite|full|auto][&fps=30|60][&debug=1]
+// Overlay page: /o/:output?k=KEY[&quality=lite|full|auto][&fps=30|60][&debug=1][&quiet=1]
 // Transparent 1920×1080 for OBS Browser Source and FreeShow Website item. Never blanks on a network error.
 import { render as mount } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -15,6 +15,8 @@ const preview = location.pathname.split('/')[2] === 'preview';
 const output = (preview ? (OUTPUTS.includes(q.get('out') as OutputId) ? q.get('out') : 'obs') : location.pathname.split('/')[2] || 'obs') as OutputId;
 const key = q.get('k') || '';
 const debug = q.get('debug') === '1';
+// Pictures on the control page (Preview, and the screen monitors with &quiet=1) play videos muted.
+const quiet = preview || q.get('quiet') === '1';
 const OUT_MS = 380;
 
 /** Fits the 1920×1080 stage inside the window and centres it, so a screen that isn't 16:9 gets equal bars on both sides
@@ -154,7 +156,7 @@ function App() {
             const c = String((i.data as Record<string, unknown>).corner || 'tr');
             badgeIndex = corner[c] = (corner[c] ?? -1) + 1;
           }
-          const c: Ctx = { state: doc.state, output, now: t, badgeIndex };
+          const c: Ctx = { state: doc.state, output, now: t, badgeIndex, quiet };
           return (
             <Placed key={i.id} id={i.id} pos={i.pos?.[output]} parts={i.parts?.[output]} z={layerZ(i, output)} out={out} template={i.template}>
               <div class="fx">{render(i, c)}</div>

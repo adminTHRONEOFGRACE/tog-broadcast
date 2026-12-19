@@ -1,6 +1,6 @@
 // Template components. Preact escapes all text, so nothing typed on the control page can inject HTML.
-import { useLayoutEffect, useRef } from 'preact/hooks';
-import { KIT_MEDIA, lines, pages } from '../core/templates';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { KIT_MEDIA, lines, pages, youtubeEmbed } from '../core/templates';
 import { fmt, timerView } from '../core/timer';
 import { londonTimeToday, londonToEpoch } from '../core/uktime';
 import type { Item, OutputId, State } from '../core/types';
@@ -12,6 +12,8 @@ export interface Ctx {
   now: number;
   /** position among visible badges in the same corner */
   badgeIndex: number;
+  /** a picture on the control page (Preview, screen monitors): videos play muted there */
+  quiet?: boolean;
 }
 
 type D = Record<string, any>;
@@ -165,19 +167,52 @@ const ukDay = (now: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Eur
 
 function Ticker({ d, preset = 'news', now = Date.now() }: { d: D; preset?: string; now?: number }) {
   const items = lines(d.items);
+  const key = items.join('\n');
+  const track = useRef<HTMLDivElement>(null);
+  const runRef = useRef<HTMLDivElement>(null);
+  // How many times the messages repeat in one lap, so the text always runs from one end of the box to the other
+  // (a short message no longer leaves an empty gap on the right), and the lap length in stage pixels.
+  const [fit, setFit] = useState({ key: '', reps: 1, px: 0 });
+  useLayoutEffect(() => {
+    const tr = track.current, run = runRef.current;
+    if (!tr || !run) return;
+    const reps = fit.key === key ? fit.reps : 1;
+    const one = run.scrollWidth / 2 / reps; // the run holds two laps of `reps` copies
+    if (!one) return;
+    const need = Math.max(1, Math.ceil(tr.clientWidth / one));
+    if (fit.key !== key || need !== fit.reps || Math.abs(one * need - fit.px) > 1) setFit({ key, reps: need, px: one * need });
+  });
   // Nothing to say: draw nothing rather than an empty bar (the emergency ticker starts empty on purpose).
   if (!items.length) return null;
-  const len = items.join(' ').length + items.length * 10;
-  // Constant reading speed: duration grows with the text length.
+  const reps = fit.key === key ? fit.reps : 1;
+  // Constant reading speed: duration grows with the lap length (measured; estimated from the text until then).
   const pxPerSec = d.speed === 'slow' ? 90 : d.speed === 'fast' ? 200 : 140;
-  const dur = Math.max(10, (len * 17) / pxPerSec);
-  const run = items.map((t) => <span>{t}</span>);
+  const lap = fit.key === key && fit.px ? fit.px : (items.join(' ').length + items.length * 10) * 17;
+  const dur = Math.max(10, lap / pxPerSec);
+  const copy = items.map((t) => <span>{t}</span>);
+  const laps = Array.from({ length: reps * 2 }, () => copy);
   return (
     <div class={'ticker tk-' + preset + (SCROLLS.has(preset) ? ' scroll' : '')}>
       {d.label && <div class="tag" data-part="label">{preset === 'emergency' && <i class="dot" />}{s(d.label)}{preset === 'daily' && <small> · {ukDay(now)}</small>}</div>}
-      <div class="track" data-part="text"><div class="tick-run" style={`animation-duration:${dur.toFixed(1)}s`}>{run}{run}</div></div>
+      <div class="track" ref={track} data-part="text"><div class="tick-run" ref={runRef} style={`animation-duration:${dur.toFixed(1)}s`}>{laps}</div></div>
     </div>
   );
+}
+
+/** A YouTube video in YouTube's own privacy-enhanced player. Full screen, or a framed picture-in-picture in a corner.
+ *  The player gets the site's origin as referrer (YouTube refuses to play without one); nothing else is sent. */
+function YouTube({ preset, d, c }: { preset: string; d: D; c: Ctx }) {
+  const src = youtubeEmbed(d, !!c.quiet);
+  const player = src
+    ? <iframe class="ytm" src={src} title="YouTube video" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" />
+    : c.quiet ? <div class="ytnone">Paste a YouTube link</div> : null;
+  if (!player) return null;
+  if (preset === 'pip') {
+    const corner = ['tl', 'tr', 'bl', 'br'].includes(d.corner) ? d.corner : 'br';
+    const w = Math.min(60, Math.max(15, Number(d.size) || 32)) * 19.2;
+    return <div class={'ytpip ' + corner + (d.style === 'none' ? ' plain' : '')} style={`width:${w.toFixed(0)}px`} data-part="video">{player}</div>;
+  }
+  return <div class="ytfull" data-part="video">{player}</div>;
 }
 
 /** All speaker timers read the one shared timer; each view decides when it shows. */
@@ -277,6 +312,7 @@ export function render(it: Item, c: Ctx) {
       }
       if (it.template.startsWith('timer.')) return <Timer d={d} c={c} it={it} />;
       if (it.template.startsWith('kit.')) return <Kit preset={it.template.slice(4)} d={d} />;
+      if (it.template.startsWith('youtube.')) return <YouTube preset={it.template.slice(8)} d={d} c={c} />;
       if (it.template.startsWith('ticker.')) return <Ticker d={d} preset={it.template.slice(7)} now={c.now} />;
       return null;
   }

@@ -218,7 +218,7 @@ function PositionPanel({ it: base, doc, sync, links }: { it: Item; doc: Doc; syn
       </div>
       <div class="pospad" ref={pad} tabIndex={0} role="application" aria-label={`Drag to move it on ${OUTPUT_LABEL[screen]}. Arrow keys move 10 pixels, Shift and an arrow 50.`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}>
-        {links ? <iframe ref={frame} src={`/o/${screen}?k=${links[screen]}`} title={OUTPUT_LABEL[screen] + ' picture'} tabIndex={-1} /> : <p class="empty">The screen picture appears once the links have loaded.</p>}
+        {links ? <iframe ref={frame} src={`/o/${screen}?k=${links[screen]}&quiet=1`} title={OUTPUT_LABEL[screen] + ' picture'} tabIndex={-1} /> : <p class="empty">The screen picture appears once the links have loaded.</p>}
         <span class="poshint">{it.state === 'on' ? (part ? `Drag anywhere to move the ${partLabel.toLowerCase()} on its own` : 'Drag anywhere to move it') : 'Press SHOW to see it here, then drag to move it'}</span>
       </div>
       <div class="row pos-tools">
@@ -588,7 +588,7 @@ function Monitor({ o, doc, links, count, live, calm, clear, remove, select, sele
     <div class={'mon' + (on ? '' : ' off') + (live ? ' live' : '')}>
       <div class="mon-3d" ref={ref} onPointerMove={tilt} onPointerLeave={reset}>
         <div class="beam" aria-hidden="true" />
-        <div class="frame">{links && <iframe src={`/o/${o}?k=${links[o]}`} title={OUTPUT_LABEL[o] + ' preview'} loading="lazy" tabIndex={-1} />}</div>
+        <div class="frame">{links && <iframe src={`/o/${o}?k=${links[o]}&quiet=1`} title={OUTPUT_LABEL[o] + ' preview'} loading="lazy" tabIndex={-1} />}</div>
         {live && <span class="livetag">ON AIR</span>}
       </div>
       <div class="bar"><b>{OUTPUT_LABEL[o]}</b><small><i class={'dot ' + (count ? 'ok' : 'bad')} />{count ? `${count} connected` : 'not connected'}{on ? '' : ' · switched off'}</small>

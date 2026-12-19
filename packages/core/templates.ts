@@ -13,7 +13,7 @@ export type Field =
   | { key: string; label: string; type: 'toggle'; help?: string }
   | { key: string; label: string; type: 'datetime'; help?: string };
 
-export type Component = 'lyrics' | 'scripture' | 'title' | 'lowerThird' | 'card' | 'badge' | 'logo' | 'countdown' | 'timer' | 'ticker' | 'bar' | 'frame' | 'kit';
+export type Component = 'lyrics' | 'scripture' | 'title' | 'lowerThird' | 'card' | 'badge' | 'logo' | 'countdown' | 'timer' | 'ticker' | 'bar' | 'frame' | 'kit' | 'youtube';
 
 export interface Template {
   key: string;
@@ -38,6 +38,7 @@ export const CATEGORIES: Record<number, string> = {
   5: 'Announcements', 6: 'Camera overlays', 7: 'Live broadcast graphics', 8: 'Countdowns and timers', 9: 'Offering and giving',
   10: 'Welcome and opening', 11: 'Testimony and special ministration', 12: 'Transitions', 13: 'Backgrounds', 14: 'Special broadcast overlays',
   15: 'Stage display', 16: 'Branding', 17: 'Speaker and preacher timers', 18: 'Announcement scrolls (lower third)',
+  19: 'YouTube video overlays',
 };
 
 const ALL = { obs: true, freeshow: true, stage: false };
@@ -118,6 +119,80 @@ const KIT_TEMPLATES: Template[] = [
     key: 'kit.motionBgDark', nums: [254], name: 'Motion Background – Dark (kit)', category: 13, component: 'kit', preset: 'motionBgDark', slot: 'background',
     fields: [{ key: 'note', label: 'Note for the team (not shown)', type: 'text', max: 80, help: 'Loops behind the words on the projector.' }],
     defaults: { note: '' }, defaultTargets: { obs: false, freeshow: true, stage: false }, sampleData: { note: '' },
+  },
+];
+
+// ---- 19. YouTube video overlays (owner's request, 19 Dec 2026): a YouTube link played on the OBS and FreeShow screens
+// through YouTube's own privacy-enhanced player (youtube-nocookie.com). Only the 11-character video id is kept from the
+// link, so nothing typed can point the screens anywhere else.
+/** The video id from a YouTube link (watch, youtu.be, shorts, live, embed) or a bare id; '' if it isn't one. */
+export function youtubeId(link: unknown): string {
+  const raw = String(link ?? '').trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+  let u: URL;
+  try {
+    u = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+  } catch {
+    return '';
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  let id = '';
+  if (host === 'youtu.be') id = u.pathname.split('/')[1] || '';
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    const parts = u.pathname.split('/').filter(Boolean);
+    id = parts[0] === 'watch' ? u.searchParams.get('v') || '' : ['shorts', 'live', 'embed', 'v'].includes(parts[0]) ? parts[1] || '' : '';
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : '';
+}
+/** Seconds from "90", "1:30", "1:02:03" or a link's t=1m30s; 0 if none. */
+export function youtubeStart(start: unknown, link?: unknown): number {
+  const st = String(start ?? '').trim();
+  if (/^\d{1,2}(:\d{1,2}){0,2}$/.test(st)) return st.split(':').reduce((a, n) => a * 60 + Number(n), 0);
+  try {
+    const t = new URL(String(link ?? '')).searchParams.get('t') || '';
+    const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(t);
+    if (t && m) return Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0);
+  } catch {
+    /* not a full link */
+  }
+  return 0;
+}
+/** The player address for a YouTube overlay, or '' when the link isn't a YouTube video. */
+export function youtubeEmbed(d: Record<string, unknown>, quiet = false): string {
+  const id = youtubeId(d.url);
+  if (!id) return '';
+  const q = new URLSearchParams({ autoplay: '1', mute: quiet || d.sound === 'off' ? '1' : '0', controls: '0', rel: '0', playsinline: '1', iv_load_policy: '3', disablekb: '1', fs: '0' });
+  const start = youtubeStart(d.start, d.url);
+  if (start) q.set('start', String(start));
+  if (d.loop) { q.set('loop', '1'); q.set('playlist', id); }
+  return `https://www.youtube-nocookie.com/embed/${id}?${q}`;
+}
+const FRAME_STYLE_YT: Field = { key: 'style', label: 'Border', type: 'select', options: [['gold', 'Gold frame'], ['none', 'No frame']] };
+const ytFields = (pip: boolean): Field[] => [
+  { key: 'url', label: 'YouTube link', type: 'text', max: 300, placeholder: 'https://www.youtube.com/watch?v=…', help: 'A watch, youtu.be, Shorts or Live link. The video must allow embedding.' },
+  { key: 'start', label: 'Start at (optional)', type: 'text', max: 8, placeholder: '1:30', help: 'Minutes:seconds. Leave empty to use the link’s own time, or the start.' },
+  { key: 'sound', label: 'Sound', type: 'select', options: [['on', 'On (comes through OBS / FreeShow)'], ['off', 'Muted']], help: 'Previews on the control page are always muted.' },
+  { key: 'loop', label: 'Repeat when it ends', type: 'toggle' },
+  ...(pip
+    ? [
+        { key: 'corner', label: 'Corner', type: 'select', options: [['br', 'Bottom right'], ['bl', 'Bottom left'], ['tr', 'Top right'], ['tl', 'Top left']] } as Field,
+        { key: 'size', label: 'Size (% of screen width)', type: 'number', min: 15, max: 60 } as Field,
+        FRAME_STYLE_YT,
+      ]
+    : []),
+];
+const SAMPLE_YT = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';
+const YOUTUBE_TEMPLATES: Template[] = [
+  {
+    key: 'youtube.full', nums: [255], name: 'YouTube Video – Full Screen', category: 19, component: 'youtube', preset: 'full', slot: 'fullscreen',
+    fields: ytFields(false), defaults: { url: '', start: '', sound: 'on', loop: false }, defaultTargets: ALL,
+    sampleData: { url: SAMPLE_YT, start: '', sound: 'on', loop: false },
+  },
+  {
+    key: 'youtube.pip', nums: [256], name: 'YouTube Video – Picture in Picture', category: 19, component: 'youtube', preset: 'pip', slot: 'banner',
+    fields: ytFields(true), defaults: { url: '', start: '', sound: 'off', loop: false, corner: 'br', size: 32, style: 'gold' }, defaultTargets: ALL,
+    sampleData: { url: SAMPLE_YT, start: '', sound: 'off', loop: false, corner: 'br', size: 32, style: 'gold' },
   },
 ];
 
@@ -406,6 +481,7 @@ const LIST: Template[] = [
   }),
   ...FRAMES,
   ...KIT_TEMPLATES,
+  ...YOUTUBE_TEMPLATES,
 ];
 
 export const TEMPLATES: Record<string, Template> = Object.fromEntries(LIST.map((t) => [t.key, t]));

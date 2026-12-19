@@ -14,6 +14,9 @@ Show any slide in FreeShow, then on the control page show a name strap with only
 
 Report which one you saw, so the guide can record the answer.
 
+## YouTube video overlays (#255–256)
+YouTube videos shown from the control page play inside the Website item, with sound, on every output that shows the overlay.
+
 ## Different computers
 OBS and FreeShow can run on different computers. Both links work from anywhere with internet.
 (The offline Hub in Phase 3 will serve the same links on the church Wi-Fi when the internet is down.)

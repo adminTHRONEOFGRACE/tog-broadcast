@@ -205,6 +205,17 @@ export const GUIDE: Section[] = [
     ],
   },
   {
+    id: 'youtube', title: 'YouTube videos on OBS and FreeShow', tags: ['operator'],
+    body: [
+      'Templates › 19. YouTube video overlays: YouTube Video – Full Screen (#255) and YouTube Video – Picture in Picture (#256).',
+      '- Paste the YouTube link (watch, youtu.be, Shorts or Live). Optional: Start at (for example 1:30), Sound on or muted, Repeat when it ends.',
+      '- Picture in Picture: choose the corner, the size and the gold frame. It sits above the announcement scrolls.',
+      '- Press Show: the video starts on every screen switched on for it. Press Hide to stop it.',
+      'Sound comes through OBS (the TOG graphics source’s audio) and FreeShow. The pictures on the control page are always muted.',
+      'If the screen stays black or says “Video unavailable”, the video’s owner doesn’t allow embedding: use another upload or download it into FreeShow.',
+    ],
+  },
+  {
     id: 'keys', title: 'Keyboard shortcuts (laptop)', tags: ['operator'],
     body: [
       '| Key | Does',

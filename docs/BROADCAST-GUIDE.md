@@ -31,6 +31,7 @@ The same guide is in Broadcast OS itself (the Guide button), where you can pick 
 - [Clearing screens (and emergencies)](#clear) · Everyone, Operator
 - [The speaker timer](#timer) · Speaker timer, Operator
 - [Scripture from FreeShow](#freeshow) · FreeShow link, Worship & Scripture, Operator
+- [YouTube videos on OBS and FreeShow](#youtube) · Operator
 - [Keyboard shortcuts (laptop)](#keys) · Operator
 - [Sunday checklist](#sunday) · Operator, Everyone
 - [Good practice and safety](#safe) · Everyone
@@ -221,19 +222,6 @@ Getting the cameras under the windows. Automatic: in Settings › Camera frames 
 Window N camera chooses which source goes in each window (Camera 1–4, Slides, Guest, or Nothing).
 
 <a id="clear"></a>
-## FreeShow kit overlays (stings, corner logo, 3D lower third, motion backgrounds)
-
-Every overlay from the Throne of Grace FreeShow & OBS kit is also a template here, marked “(kit)”:
-
-- **Intro stings** (Templates › 10. Welcome and opening): 3D Logo Fly-in (7 s), Crown Rise (6 s), Glass Panels (6 s), Welcome Reveal (5 s).
-- **Transition stings** (Templates › 12. Transitions): Brand Wipe (2.5 s), Gold Iris (2 s), Brand Bars (2.2 s), Light Sweep (1.8 s).
-  The screen is fully covered in the middle, so change what is underneath then.
-- **Corner Logo 3D** and **Corner Logo – Still** (16. Branding): pick the corner.
-- **Lower Third 3D** (4. Speaker and minister names): type the name and title.
-- **Motion Background** and **Motion Background – Dark** (13. Backgrounds): FreeShow only by default.
-
-Stings play once and clear themselves. Press **Hide** afterwards, or **Show** again to replay.
-
 ## Clearing screens (and emergencies)
 
 *For: Everyone · Operator*
@@ -272,9 +260,24 @@ When FreeShow shows a Bible passage, the FreeShow link copies it into our Script
 - Follow FreeShow off: the window still updates, and you press Show when you want it.
 - ◀ Prev / Next ▶ page through a long passage. Edit / screens lets you send it to FreeShow or Stage as well.
 FreeShow NDI picture in OBS: Shown / Hidden switches FreeShow’s own picture in OBS on or off, if the church set that up.
+
 OBS scene transition: in the Screens window, under the OBS preview, the Transition drop-down picks which stinger OBS plays when it changes scene: TOG Stinger – Brand Wipe, Gold Iris, Brand Bars, Light Sweep, or OBS’s own Fade / Cut. The FreeShow link program sets it in OBS (version 1.2.0 or later). The three new stingers come with the latest OBS kit scene collection.
 
 It is built to be safe: if FreeShow can’t be read or its answer isn’t understood, nothing goes on air and the window says why.
+
+<a id="youtube"></a>
+## YouTube videos on OBS and FreeShow
+
+*For: Operator*
+
+Templates › 19. YouTube video overlays: YouTube Video – Full Screen (#255) and YouTube Video – Picture in Picture (#256).
+
+- Paste the YouTube link (watch, youtu.be, Shorts or Live). Optional: Start at (for example 1:30), Sound on or muted, Repeat when it ends.
+- Picture in Picture: choose the corner, the size and the gold frame. It sits above the announcement scrolls.
+- Press Show: the video starts on every screen switched on for it. Press Hide to stop it.
+Sound comes through OBS (the TOG graphics source’s audio) and FreeShow. The pictures on the control page are always muted.
+
+If the screen stays black or says “Video unavailable”, the video’s owner doesn’t allow embedding: use another upload or download it into FreeShow.
 
 <a id="keys"></a>
 ## Keyboard shortcuts (laptop)
