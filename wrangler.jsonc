@@ -5,7 +5,7 @@
   "name": "tog-broadcast",
   "main": "apps/cloud/src/index.ts",
   "compatibility_date": "2025-11-01",
-  "workers_dev": true,
+  "workers_dev": false, // only broadcast.rccgthroneofgracehessleuk.org
   // Control pages must never sit on an unprotected preview address.
   "preview_urls": false,
   "keep_vars": true,
